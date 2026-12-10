@@ -41,3 +41,5 @@
 .gh-habit > .icon-button { grid-area: edit; min-width: 44px; min-height: 44px; }
 .life-habit-statistics { background: white; border-radius: 24px; padding: 20px 0; }
 .life-habit-statistics .gh-stat-body { max-width: 720px; margin: 0 auto; }
+.gh-linked-habit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gh-linked-habit > small { flex: 1 0 100%; color: var(--life-muted); }

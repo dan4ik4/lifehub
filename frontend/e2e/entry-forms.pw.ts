@@ -89,3 +89,29 @@ test('expanded module forms fit a narrow phone', async ({page}) => {
     await expect(form).toBeHidden();
   }
 });
+
+test('a linked habit can be recorded from the goal card and updates its target', async ({page}) => {
+  await page.goto('/modules/goals_habits/goals');
+  await page.getByRole('button', {name: 'Своя цель', exact: true}).click();
+  const goal = page.getByRole('dialog', {name: 'Новая цель'});
+  await goal.getByLabel('Чего хотите достичь?').fill('Отложить 1000 злотых');
+  await goal.locator('.entry-more > summary').click();
+  await goal.getByLabel('Как измерять результат').selectOption('number');
+  await goal.getByLabel('Хочу достичь').fill('1000');
+  await goal.getByLabel('Единица', {exact: true}).fill('zł');
+  await goal.getByRole('button', {name: 'Сохранить', exact: true}).click();
+  const card = page.locator('.gh-goal').filter({has: page.getByRole('heading', {name: 'Отложить 1000 злотых'})});
+  await card.getByRole('button', {name: /Привычка для этой цели/}).click();
+  const habit = page.getByRole('dialog', {name: 'Новая привычка'});
+  await habit.getByLabel('Что будете делать?').fill('Отложить 100 злотых');
+  await expect(habit.getByLabel('Единица', {exact: true})).toHaveValue('zł');
+  await habit.getByLabel('План на день').fill('100');
+  await habit.getByRole('button', {name: 'Сохранить', exact: true}).click();
+  await card.getByRole('button', {name: /Отметить за/}).click();
+  const entry = page.getByRole('dialog', {name: 'Отложить 100 злотых'});
+  await expect(entry.getByLabel(/Всего за день/)).toHaveValue('100');
+  await entry.getByRole('button', {name: 'Сохранить', exact: true}).click();
+  await expect(card).toContainText('10%');
+  await page.reload();
+  await expect(card).toContainText('10%');
+});

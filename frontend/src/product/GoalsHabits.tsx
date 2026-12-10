@@ -55,6 +55,11 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpen
  const visibleGoals=goals.filter(g=>g.status==='active'),days=monthDays(month);
  const week=Array.from({length:7},(_,i)=>shiftDay(day,i-6)),cardMonth=monthDays(day.slice(0,7));
  const getValue=(h:Habit,d=day)=>Number(history[h.id]?.find(c=>c.day===d)?.value||0);
+ const logHabit=(habit:Habit,suggestTarget=false)=>{
+   const recorded=getValue(habit);
+   if(habit.kind==='boolean')void mark(habit,recorded>=Number(habit.target)?0:1);
+   else{setValue(String(recorded||(suggestTarget?Number(habit.target):0)));setEntry(habit);setError('');}
+ };
  const openHabit=(h:Habit)=>{setEditor({kind:'habit',item:h});setError('');};
  const openGoal=(g:Goal)=>{setEditor({kind:'goal',item:g});setError('');};
  return <section className="gh life-goals" data-view={view??'today'} aria-label={t("Цели и привычки")}>
@@ -73,7 +78,7 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpen
      const states={off:t('не запланировано'),unavailable:t('История за этот день недоступна.'),done:t('выполнено'),planned:t('не выполнено')};
      return <article className={`gh-habit ${done?'gh-done':''}`} key={h.id}>
        {canMark?<button className="gh-check" type="button" aria-label={`${done?t("Отменить отметку"):t("Отметить")}: ${h.title}`} aria-pressed={done} disabled={busy||loading}
-         onClick={()=>{if(h.kind==='boolean')void mark(h,done?0:1);else{setValue(String(v));setEntry(h);setError('');}}}>
+         onClick={()=>logHabit(h)}>
          {done?<Check size={23}/>:h.kind==='boolean'?null:<Plus size={20}/>}</button>
          :<span className="gh-check gh-check-off" aria-hidden="true"><CalendarDays size={20}/></span>}
        <div className="gh-habit-copy"><h3>{h.title}</h3><p>{state==='off'?t('На этот день нет плана.'):state==='unavailable'?states.unavailable:
@@ -99,7 +104,12 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpen
     {["Прочитать 12 книг","Собрать финансовую подушку","Пробежать 10 км"].filter(preset=>!visibleGoals.some(goal=>
       [preset,translate('en',preset)].some(title=>goal.title.trim().toLowerCase()===title.toLowerCase())
     )).map(preset=><button className="button secondary" key={preset} onClick={()=>setEditor({kind:'goal',preset:t(preset)})}>{t(preset)}<Plus size={15}/></button>)}
-    <button className="button secondary" onClick={()=>setEditor({kind:'goal'})}>{t("Своя цель")}<Plus size={15}/></button></div>}{visibleGoals.map(g=>{const linked=habits.filter(h=>h.goal_id===g.id&&!h.archived),next=Math.min(100,(Math.floor(g.progress/25)+1)*25);return <article key={g.id} className="gh-goal"><button className="gh-goal-title" onClick={()=>openGoal(g)}><span className="gh-target"><Target size={21}/></span><h3>{g.title}</h3><ArrowUpRight size={18}/></button><div className="gh-goal-amount">{g.target_value?<><strong>{fmt(g.total_value??g.current_value)}</strong> / {fmt(g.target_value)} {g.unit}</>:<><strong>{g.progress}%</strong> {t("пути пройдено")}</>}<span>{g.target_value?`${g.progress}%`:''}</span></div><div className="gh-track"><i style={{width:`${g.progress}%`}}/></div><p className="gh-milestone">{g.progress>=100?t("Результат достигнут — можно завершить цель."):g.target_value?t("Ближайший рубеж: {0} {1}", fmt(Number(g.target_value)*next/100), g.unit):t("Ближайший рубеж: {0}%", next)}{g.due_date&&t(" · до {0}", label(g.due_date))}</p><div className="gh-goal-links">{linked.map(h=><button className="gh-link" key={h.id} onClick={()=>openHabit(h)}><Link2 size={14}/>{h.title}</button>)}{!linked.length&&<span>{t("Привычка поможет двигаться регулярно.")}</span>}<button className="text-button" disabled={!pro} title={!pro?t("Связь с целью доступна в Pro"):undefined} onClick={()=>{setEditor({kind:'habit',goal:g.id});setError('');}}>{pro?t("+ Привычка для этой цели"):t("Связать привычку · Pro")}</button></div></article>;})}</div>
+    <button className="button secondary" onClick={()=>setEditor({kind:'goal'})}>{t("Своя цель")}<Plus size={15}/></button></div>}{visibleGoals.map(g=>{const linked=habits.filter(h=>h.goal_id===g.id&&!h.archived),next=Math.min(100,(Math.floor(g.progress/25)+1)*25);return <article key={g.id} className="gh-goal"><button className="gh-goal-title" onClick={()=>openGoal(g)}><span className="gh-target"><Target size={21}/></span><h3>{g.title}</h3><ArrowUpRight size={18}/></button><div className="gh-goal-amount">{g.target_value?<><strong>{fmt(g.total_value??g.current_value)}</strong> / {fmt(g.target_value)} {g.unit}</>:<><strong>{g.progress}%</strong> {t("пути пройдено")}</>}<span>{g.target_value?`${g.progress}%`:''}</span></div><div className="gh-track"><i style={{width:`${g.progress}%`}}/></div><p className="gh-milestone">{g.progress>=100?t("Результат достигнут — можно завершить цель."):g.target_value?t("Ближайший рубеж: {0} {1}", fmt(Number(g.target_value)*next/100), g.unit):t("Ближайший рубеж: {0}%", next)}{g.due_date&&t(" · до {0}", label(g.due_date))}</p><div className="gh-goal-links">{linked.map(h=><div className="gh-linked-habit" key={h.id}>
+      <button className="gh-link" type="button" aria-label={t("Настроить привычку: {0}",h.title)} onClick={()=>openHabit(h)}><Link2 size={14}/>{h.title}</button>
+      <button className="button secondary" type="button" disabled={busy||loading||!due.some(({habit})=>habit.id===h.id)||!!firstHistoryDay&&day<firstHistoryDay}
+        onClick={()=>logHabit(h,true)}>{h.kind==='boolean'&&getValue(h)>=1?t("Отменить отметку"):t("Отметить за {0}",label(day))}</button>
+      <small>{h.contributes?t("Отметки учитываются в прогрессе цели."):g.target_value?t("Включите учёт в настройках количественной привычки с той же единицей."):t("Для учёта суммы задайте числовую цель и количественную привычку с той же единицей.")}</small>
+    </div>)}{!linked.length&&<span>{t("Привычка поможет двигаться регулярно.")}</span>}<button className="text-button" disabled={!pro} title={!pro?t("Связь с целью доступна в Pro"):undefined} onClick={()=>{setEditor({kind:'habit',goal:g.id});setError('');}}>{pro?t("+ Привычка для этой цели"):t("Связать привычку · Pro")}</button></div></article>;})}</div>
   </>}
   {(view==='habits'?habits.some(h=>h.archived):view==='goals'&&goals.some(g=>g.status!=='active'))&&<><button className="text-button gh-archive" onClick={()=>setArchive(!archive)}>{archive?t("Скрыть"):t("Завершённое и архив")}</button>{archive&&<div className="gh-other">{view==='habits'&&habits.filter(h=>h.archived).map(h=><button key={h.id} onClick={()=>openHabit(h)}>{h.title}<small>{t("Привычка в архиве")}</small></button>)}{view==='goals'&&goals.filter(g=>g.status!=='active').map(g=><button key={g.id} onClick={()=>openGoal(g)}>{g.title}<small>{g.status==='completed'?t("Цель достигнута"):t("Цель отложена")}</small></button>)}</div>}</>}
   {add&&<Modal title={t("Что добавим?")} onClose={()=>setAdd(false)}><div className="gh-add"><button onClick={()=>{setAdd(false);setEditor({kind:'habit'});setError('');}}><Check size={25}/><strong>{t("Привычку")}</strong><span>{t("Небольшое действие, которое повторяется")}</span></button><button onClick={()=>{setAdd(false);setEditor({kind:'goal'});setError('');}}><Target size={25}/><strong>{t("Цель")}</strong><span>{t("Результат, к которому хочется прийти")}</span></button></div></Modal>}
@@ -113,12 +123,17 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpen
 }
 function EditorForm({editor,goals,pro,busy,error,onClose,onSave,onDelete,onDetails}:{editor:Editor;goals:Goal[];pro:boolean;busy:boolean;error:string;onClose:()=>void;onSave:(body:unknown)=>Promise<void>;onDelete:()=>void;onDetails:()=>void}){
  const h=editor.kind==='habit'?editor.item:undefined,g=editor.kind==='goal'?editor.item:undefined;
- const [title,setTitle]=useState(editor.item?.title||editor.preset||''),[kind,setKind]=useState(h?.kind||'boolean'),[target,setTarget]=useState(String(h?.target||g?.target_value||'')),[unit,setUnit]=useState(h?.unit||g?.unit||''),[days,setDays]=useState(h?.weekdays ?? (editor.kind === 'habit' ? editor.weekdays : undefined) ?? [0,1,2,3,4,5,6]),[goal,setGoal]=useState(h?.goal_id||(editor.kind==='habit'?editor.goal:'')||''),[contributes,setContributes]=useState(h?.contributes||false),[numeric,setNumeric]=useState(!!g?.target_value),[current,setCurrent]=useState(g?.current_value||'0'),[description,setDescription]=useState(g?.description||''),[due,setDue]=useState(g?.due_date||''),[progress,setProgress]=useState(g?.progress||0),[status,setStatus]=useState(g?.status||'active'),[archived,setArchived]=useState(h?.archived||false),[reminder,setReminder]=useState(h?.reminder_time||'');
+ const parentGoal=editor.kind==='habit'&&!h&&pro?goals.find(g=>g.id===editor.goal&&g.target_value&&g.unit):undefined;
+ const [title,setTitle]=useState(editor.item?.title||editor.preset||''),[kind,setKind]=useState(h?.kind||(parentGoal?'count':'boolean')),[target,setTarget]=useState(String(h?.target||g?.target_value||'')),[unit,setUnit]=useState(h?.unit||g?.unit||parentGoal?.unit||''),[days,setDays]=useState(h?.weekdays ?? (editor.kind === 'habit' ? editor.weekdays : undefined) ?? [0,1,2,3,4,5,6]),[goal,setGoal]=useState(h?.goal_id||(editor.kind==='habit'?editor.goal:'')||''),[contributes,setContributes]=useState(h?.contributes??Boolean(parentGoal)),[numeric,setNumeric]=useState(!!g?.target_value),[current,setCurrent]=useState(g?.current_value||'0'),[description,setDescription]=useState(g?.description||''),[due,setDue]=useState(g?.due_date||''),[progress,setProgress]=useState(g?.progress||0),[status,setStatus]=useState(g?.status||'active'),[archived,setArchived]=useState(h?.archived||false),[reminder,setReminder]=useState(h?.reminder_time||'');
  const isHabit=editor.kind==='habit';
  const selected=goals.find(g=>g.id===goal);
  const canContribute=kind!=='boolean'&&!!selected?.target_value&&unit===selected.unit;
  const scheduleHint=days.length===7?t("Каждый день"):days.map(day=>weekdays[day]).join(', ')||t("Выберите хотя бы один день.");
  const dialogTitle=editor.item?(isHabit?t("Ваша привычка"):t("Ваша цель")):(isHabit?t("Новая привычка"):t("Новая цель"));
+ const measurement=kind!=='boolean'&&<div className="gh-fields">
+   <label>{t("План на день")}<input required type="number" min="0.0001" max="9999999999" step="0.0001" value={target} onChange={e=>setTarget(e.target.value)}/></label>
+   <label>{t("Единица")}<input required maxLength={40} placeholder={kind==='duration'?t("мин"):'zł'} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
+ </div>;
  return <Modal title={dialogTitle} onClose={onClose} className="entry-form theme-habits">
    <form className="gh-form modal-body" onSubmit={e=>{
      e.preventDefault();
@@ -133,6 +148,7 @@ function EditorForm({editor,goals,pro,busy,error,onClose,onSave,onDelete,onDetai
        <input required maxLength={300} placeholder={isHabit?t("Например, читать перед сном"):t("Например, накопить на поездку")}
          value={title} onChange={e=>setTitle(e.target.value)}/>
      </label>
+     {parentGoal&&measurement}
      <FormMore hint={isHabit?scheduleHint:undefined}>
        {isHabit?<><label>{t("Как отмечать")}
          <select value={kind} onChange={e=>setKind(e.target.value)}>
@@ -141,10 +157,7 @@ function EditorForm({editor,goals,pro,busy,error,onClose,onSave,onDelete,onDetai
            <option value="duration">{t("Время — минуты, часы")}</option>
          </select>
        </label>
-       {kind!=='boolean'&&<div className="gh-fields">
-         <label>{t("План на день")}<input required type="number" min="0.0001" max="9999999999" step="0.0001" value={target} onChange={e=>setTarget(e.target.value)}/></label>
-         <label>{t("Единица")}<input required maxLength={40} placeholder={kind==='duration'?t("мин"):'zł'} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
-       </div>}
+       {!parentGoal&&measurement}
        <fieldset><legend>{t("Когда повторять")}</legend>
          <div className="gh-days">{weekdays.map((w,i)=><button type="button" aria-pressed={days.includes(i)} key={w}
            onClick={()=>setDays(days.includes(i)?days.filter(n=>n!==i):[...days,i].sort())}>{w}</button>)}</div>
