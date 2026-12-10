@@ -1,0 +1,162 @@
+:root {
+  --text-small: .875rem;
+  --text-body: 1rem;
+  --muted: #4f6258;
+}
+
+body { font-size: var(--text-body); }
+:where(small) { font-size: var(--text-small); }
+
+body :is(.input, .task-quick-add input, .inline-add input, .chat-compose textarea)::placeholder {
+  color: #53665c;
+  opacity: 1;
+}
+
+.app-layout :is(.eyebrow, .count-badge, .section-heading, .task-meta, .week-day:not(.selected) > span) {
+  color: var(--life-muted);
+}
+
+.auth-page :is(.auth-overline, .auth-story-content > p, .auth-story-footer, .auth-form-subtitle,
+  .auth-divider, .auth-forgot-row > span, .auth-mode-switch, .auth-demo > span, .auth-panel-footer, .eyebrow) {
+  color: var(--muted);
+}
+.auth-page :is(.auth-forgot-row, .auth-mode-switch, .auth-resend, .auth-demo) button {
+  color: #355648;
+}
+
+.app-layout :is(.life-context-search kbd, .weekday, .mini-day, .mini-day.outside, .day-head > span,
+  .life-list-heading p, .list-progress, .list-tools > .text-button, .empty-state > h3, .empty-state > p,
+  .life-free-slot.past, .life-free-slot.short, .gh-empty, .gh-goal-links > span, .gh-goal-amount, .gh-section-head p,
+  .gh-milestone, .gh-habit-copy > p, .gh-day p, .gh-week :is(.off, .no), .chart-caption, .review-note) {
+  color: var(--life-muted);
+}
+
+.app-layout .segmented > button { color: var(--life-text); }
+.app-layout .segmented > button.selected { color: var(--life-primary); }
+.app-layout :is(.life-home-event.passed, .life-home-task.done) { opacity: 1; }
+.modal-body.results-consent-body > p { color: var(--muted); }
+.results-heat-cell[data-metric="sleep"][data-highlight="low"] { color: #963824; }
+
+.app-layout .calendar-panel .calendar-toolbar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.calendar-panel .calendar-range {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.calendar-panel .calendar-range h2 {
+  font-size: 1rem;
+  color: var(--life-text);
+}
+
+.calendar-panel .calendar-toolbar .icon-button {
+  width: 44px;
+  height: 44px;
+  color: var(--life-muted);
+}
+
+.calendar-panel .segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.calendar-panel .segmented button {
+  font-size: var(--text-small);
+  min-height: 36px;
+  color: var(--life-text);
+}
+
+.calendar-panel .segmented button.selected {
+  background: var(--life-primary);
+  color: white;
+}
+
+.app-layout .calendar-overflow.week {
+  overflow-x: auto;
+}
+
+.app-layout .calendar-overflow.week > .calendar-inner {
+  min-width: 800px;
+}
+
+.calendar-panel :is(.timezone-abbr, .all-day-label, .hour-axis > span, .calendar-legend) {
+  font-size: var(--text-small);
+  color: var(--life-muted);
+}
+
+.calendar-panel .hour-axis > span {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-panel :is(.day-head, .day-head strong, .day-head.is-today strong) {
+  color: var(--life-text);
+}
+
+.calendar-panel :is(.all-day-event, .all-day-task) {
+  font-size: var(--text-small);
+  color: var(--life-text);
+}
+
+.calendar-panel .calendar-block {
+  color: var(--calendar-text, #173b2e);
+  min-height: 22px;
+  padding: 3px 6px;
+}
+
+.calendar-panel .calendar-block.block-1 { --calendar-text: #57391f; }
+.calendar-panel .calendar-block.block-2 { --calendar-text: #373f71; }
+.calendar-panel .calendar-block.block-3 { --calendar-text: #57391f; }
+.calendar-panel .calendar-block.done { opacity: 1; text-decoration: line-through; }
+
+.calendar-panel .calendar-block :is(strong, time, p) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-small);
+  line-height: 1.25;
+  opacity: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.calendar-panel .calendar-block time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.calendar-panel .calendar-block.compact {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+
+.calendar-panel .calendar-block.compact time { flex: 0 0 auto; }
+.calendar-panel .calendar-block.compact strong { flex: 1 1 auto; }
+.calendar-panel .calendar-legend { flex-wrap: wrap; }
+.calendar-panel .hub-agenda-item { grid-template-columns: minmax(4.5rem,auto) minmax(0,1fr) 18px; }
+.calendar-panel .hub-agenda-item strong { overflow-wrap: anywhere; }
+.calendar-panel .hub-agenda-item > span:first-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .app-layout :is(.product-title, .page-header, .section-toolbar, .page-actions, .product-actions, .life-shelf-head) {
+    flex-wrap: wrap;
+  }
+  .app-layout .hub-filter-row form { min-width: 0; max-width: 100%; }
+  .app-layout .hub-filter-row form input { flex: 1 1 0; }
+}
+
+@media (max-width: 480px) {
+  .calendar-panel .calendar-legend .calendar-hint { display: none; }
+  .calendar-panel .hub-agenda-item { gap: 8px; }
+  .life-tab-bar.hub-mobile-nav {
+    grid-template-columns: 1.15fr 1fr 44px 1.15fr .55fr 1.35fr;
+    padding-inline: 3px;
+  }
+}

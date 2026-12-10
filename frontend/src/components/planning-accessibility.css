@@ -44,7 +44,7 @@
     grid-area: 1 / 2 / 2 / -2;
     text-align: center;
     font-weight: 650;
-    font-size: 13px;
+    font-size: var(--text-small);
   }
   .view-day .today-week-strip .week-day { grid-row: 2; width: 100%; max-width: none; }
   .app-layout .view-day .task-filters { flex-wrap: wrap; max-width: 100%; }

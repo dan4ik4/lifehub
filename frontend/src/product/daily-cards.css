@@ -27,7 +27,7 @@
 .life-sleep-history:focus-visible { outline: 2px solid var(--life-primary); outline-offset: 2px; }
 .life-device-connect summary { min-height: 44px; align-content: center; cursor: pointer; }
 .life-device-connect summary svg { vertical-align: text-bottom; margin-right: .5rem; }
-.life-day-streak { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:12px; padding:12px; border-radius:14px; background:#e8f1e7; font-size:12px; }
+.life-day-streak { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:12px; padding:12px; border-radius:14px; background:#e8f1e7; font-size:var(--text-small); }
 .life-day-streak strong, .life-day-streak small { flex-basis:100%; }
 .life-day-streak strong { display:flex; align-items:center; gap:5px; color:#245447; font-size:15px; }
 @media (prefers-reduced-motion:no-preference) {

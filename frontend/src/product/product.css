@@ -33,7 +33,7 @@
   background: none;
   white-space: nowrap;
   padding: 12px;
-  font-size: 12px;
+  font-size: var(--text-small);
   font-weight: 650;
   min-height: 44px;
 }
@@ -77,7 +77,7 @@
   border: 0;
   border-bottom: 3px solid transparent;
   font-weight: 650;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .product-tabs button.active {
   border-color: var(--green);
@@ -94,7 +94,7 @@
   font-size: 20px;
 }
 .section-toolbar p {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
   margin-top: 7px;
   line-height: 1.6;
@@ -133,7 +133,7 @@
 }
 .record-eyebrow {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 .record-card h3 {
   font-size: 18px;
@@ -141,7 +141,7 @@
   overflow-wrap: anywhere;
 }
 .record-description {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--muted);
   line-height: 1.6;
   white-space: pre-wrap;
@@ -163,7 +163,7 @@
   font-weight: 700;
 }
 .record-metric small {
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 500;
   color: var(--muted);
   letter-spacing: 0;
@@ -179,7 +179,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11px;
+  font-size: var(--text-small);
   margin-bottom: 8px;
   color: var(--muted);
 }
@@ -218,7 +218,7 @@
   color: #963f34;
   border-radius: 12px;
   margin-bottom: 20px;
-  font-size: 13px;
+  font-size: var(--text-small);
   display: flex;
   justify-content: space-between;
   gap: 15px;
@@ -242,7 +242,7 @@
 }
 .product-field label,
 .product-field legend {
-  font-size: 12px;
+  font-size: var(--text-small);
   font-weight: 650;
   margin-bottom: 3px;
 }
@@ -250,7 +250,7 @@
 .product-field small {
   color: var(--muted);
   font-weight: 400;
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 .product-field input,
 .product-field select,
@@ -265,7 +265,7 @@
   border-radius: 9px;
   background: white;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--text-small);
   min-height: 44px;
 }
 .product-field textarea {
@@ -290,7 +290,7 @@
   border: 1px solid var(--line);
   background: white;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 .weekday-picker button[aria-pressed="true"] {
   background: var(--green);
@@ -380,7 +380,7 @@
   border: 1px solid var(--line);
   border-radius: 7px;
   background: #f0f3eb;
-  font-size: 11px;
+  font-size: var(--text-small);
 }
 .habit-heatmap button.done {
   background: #7f9e6c;
@@ -399,7 +399,7 @@
 .inline-form label {
   display: grid;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--text-small);
   flex: 1;
   min-width: 110px;
 }
@@ -416,7 +416,7 @@
   border: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
-  font-size: 13px;
+  font-size: var(--text-small);
   text-align: left;
 }
 .intake-row > span:last-child {
@@ -445,7 +445,7 @@
   margin-bottom: 18px;
 }
 .overview-controls label {
-  font-size: 10px;
+  font-size: var(--text-small);
   display: grid;
   gap: 5px;
 }
@@ -465,14 +465,14 @@
 }
 .finance-totals small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-small);
 }
 .finance-totals strong {
   font-size: 25px;
   letter-spacing: -0.7px;
 }
 .finance-totals strong span {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 .budget-bars {
@@ -482,7 +482,7 @@
   margin-top: 20px;
 }
 .budget-bars small {
-  font-size: 11px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 .budget-bars .near progress::-webkit-progress-value {
@@ -507,7 +507,7 @@
 .dashboard-greeting p {
   margin-top: 9px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .dashboard-grid {
   display: grid;
@@ -530,7 +530,7 @@
   font-size: 17px;
 }
 .dashboard-widget p {
-  font-size: 13px;
+  font-size: var(--text-small);
   line-height: 1.7;
 }
 .dashboard-widget .record-metric {
@@ -546,7 +546,7 @@
   background: transparent;
   text-align: left;
   padding: 14px 0;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .dashboard-check > span {
   border: 1px solid #bbcbb2;
@@ -566,7 +566,7 @@
   display: flex;
   gap: 18px;
   padding: 13px 0;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 .dashboard-event time {
   color: var(--muted);
@@ -604,7 +604,7 @@
   }
   .product-nav button {
     padding: 10px;
-    font-size: 11px;
+    font-size: var(--text-small);
   }
   .product-main {
     padding: 24px 16px 60px;
@@ -750,12 +750,12 @@
   top: 100%;
   width: 100%;
   text-align: center;
-  font-size: 9px;
+  font-size: var(--text-small);
   color: var(--muted);
   margin-top: 8px;
 }
 .health-chart details {
-  font-size: 12px;
+  font-size: var(--text-small);
   margin-top: 16px;
 }
 .health-chart summary {
@@ -782,7 +782,7 @@
   background: #edf2e7;
   border-radius: 16px;
   margin-bottom: 24px;
-  font-size: 12px;
+  font-size: var(--text-small);
 }
 .book-stats label {
   display: flex;
@@ -880,7 +880,7 @@
 }
 .diary-calendar-grid button span {
   display: block;
-  font-size: 9px;
+  font-size: var(--text-small);
 }
 .milestone-edit {
   display: flex;
@@ -906,4 +906,4 @@
   min-width: 180px;
 }
 
-.chart-caption{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#687465;margin-bottom:16px}
+.chart-caption{display:flex;justify-content:space-between;gap:12px;font-size:var(--text-small);color:#687465;margin-bottom:16px}

@@ -8,23 +8,23 @@
 .life-finance-totals {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:20px}
 .life-finance-totals>.life-card {min-height:173px}
 .life-finance-balance {background:var(--life-primary);color:#fff}
-.life-finance-balance>small {text-transform:uppercase;letter-spacing:.08em;color:#b0d4c0;font-weight:800;font-size:11px}
+.life-finance-balance>small {text-transform:uppercase;letter-spacing:.08em;color:#b0d4c0;font-weight:800;font-size:var(--text-small)}
 .life-finance-balance>strong {display:block;font-size:42px;line-height:1.16;letter-spacing:-.05em;margin:13px 0}
 .life-finance-balance>strong span,.life-finance-number strong small {font-size:16px;letter-spacing:0}
-.life-finance-balance>div {display:flex;gap:22px;font-size:12px;color:#c0dbcc}
+.life-finance-balance>div {display:flex;gap:22px;font-size:var(--text-small);color:#c0dbcc}
 .life-finance-balance>div b {display:block;font-size:16px;color:white;margin-top:1px}
 .life-finance-number strong {font-size:33px;display:block;margin-top:20px;line-height:1}
 .life-finance-number h3 {display:flex;align-items:center;gap:9px}
 .life-finance-number h3 svg {color:var(--life-gold)}
-.life-finance-number p {font-size:13px;margin:6px 0}
+.life-finance-number p {font-size:var(--text-small);margin:6px 0}
 .life-finance-panels {display:grid;grid-template-columns:1.57fr 1fr;gap:16px}
 .life-finance-side {display:grid;gap:16px}
-.life-finance-side p {font-size:13px}
+.life-finance-side p {font-size:var(--text-small)}
 .life-spend-stack {height:14px;display:flex;gap:2px;border-radius:8px;overflow:hidden;margin:15px 0}
 .app-layout .life-finance-categories .hub-categories button {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:8px 0;text-align:left;border:0;background:none}
 .life-finance-categories .hub-category-bar {grid-column:1/-1;height:6px}
 .life-finance-categories .hub-categories strong small {font-weight:600;color:var(--life-muted)}
-.life-payment {width:100%;padding:8px 0;display:grid;grid-template-columns:35px 1fr auto;gap:9px;align-items:center;text-align:left;border:0;background:white;color:var(--life-text);font-size:13px}
+.life-payment {width:100%;padding:8px 0;display:grid;grid-template-columns:35px 1fr auto;gap:9px;align-items:center;text-align:left;border:0;background:white;color:var(--life-text);font-size:var(--text-small)}
 .life-payment i {width:32px;height:32px;display:grid;place-items:center;font-weight:800;font-style:normal;background:var(--life-gold-tint);color:var(--life-gold);border-radius:9px}
 .life-payment small {display:block;color:var(--life-muted);margin-top:4px}
 .app-layout .record-layout-transactions,.app-layout .record-layout-diary {gap:4px}
@@ -39,7 +39,7 @@
 .app-layout .hub-health-grid .life-metric {border:0;box-shadow:none;min-height:176px;border-radius:24px;padding:20px}
 .app-layout .hub-health-grid .life-metric>span {font-size:14px}
 .app-layout .hub-health-grid .life-metric>span:first-child {color:var(--life-muted)}
-.app-layout .hub-health-grid .life-metric>small {font-size:12px}
+.app-layout .hub-health-grid .life-metric>small {font-size:var(--text-small)}
 .life-health-panels {display:grid;grid-template-columns:1.57fr 1fr;gap:20px 16px}
 .life-health-weight {min-width:0;background:white;border-radius:24px;padding-bottom:16px}
 .life-health-panels>.health-chart,.life-health-panels .life-health-weight>.health-chart {margin:0}
@@ -47,26 +47,26 @@
 .life-health-workout .workout-plot {margin:12px 0}
 .life-health-workout>.button {width:100%}
 .life-weight-inline {background:var(--life-bg);border-radius:14px;padding:10px 14px;margin:0 20px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.life-weight-inline label {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;font-size:13px;color:var(--life-muted)}
+.life-weight-inline label {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;font-size:var(--text-small);color:var(--life-muted)}
 .life-weight-inline input {width:85px;min-width:0;padding:7px;border:0;border-radius:7px;font-size:17px;font-weight:800;color:var(--life-text)}
 .life-weight-inline small {flex-basis:100%;color:var(--life-muted)}
 .app-layout .life-brown-button.button.primary {background:var(--life-brown);border-color:var(--life-brown)}
-.life-medication-item {width:100%;min-height:48px;display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;font-size:13px;color:var(--life-text)}
+.life-medication-item {width:100%;min-height:48px;display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;font-size:var(--text-small);color:var(--life-text)}
 .life-medication-item span[aria-checked=true] {color:white;background:var(--life-primary)}
 .life-medication-item small {display:block;color:var(--life-muted)}
 .life-workout-kpis {display:flex;align-items:center;gap:20px;padding:12px}
 .life-workout-kpis>div {padding-inline:10px;flex:1;border-left:1px solid var(--life-line)}
 .life-workout-kpis>div strong,.life-workout-kpis>div small {display:block}
 .life-workout-kpis>div strong {font-weight:800;font-size:18px}
-.life-workout-kpis>div small {color:var(--life-muted);font-size:12px}
+.life-workout-kpis>div small {color:var(--life-muted);font-size:var(--text-small)}
 .life-workout-modal.live {background:var(--life-dark);color:white}
 .life-workout-modal.live h2,.life-workout-modal.live h3 {color:#fff}
-.life-workout-session header {display:flex;justify-content:space-between;align-items:center;color:#edbb9b;font-size:13px;font-weight:800;text-transform:uppercase}
+.life-workout-session header {display:flex;justify-content:space-between;align-items:center;color:#edbb9b;font-size:var(--text-small);font-weight:800;text-transform:uppercase}
 .life-workout-session header i {display:inline-block;width:7px;height:7px;background:#e95c4e;border-radius:50%;margin-right:7px}
 .life-workout-session header time {color:#fff}
 .life-workout-session h3 {font-size:24px;margin:12px 0}
 .life-workout-effort {display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;align-items:end}
-.life-workout-effort label {display:grid;gap:6px;color:#c9d7d0;font-size:12px}
+.life-workout-effort label {display:grid;gap:6px;color:#c9d7d0;font-size:var(--text-small)}
 .life-workout-effort input {width:100%;min-width:0;background:#ffffff18;border:1px solid #ffffff26;color:white;padding:8px 10px;border-radius:8px}
 .life-workout-effort>.button {grid-column:1/-1;background:#ecbd9d!important;border-color:#ecbd9d!important;color:var(--life-dark)!important}
 .life-session-steps {display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 14px}
@@ -80,18 +80,18 @@
 .life-reading-current {display:grid;grid-template-columns:132px minmax(0,1fr);gap:22px}
 .life-reading-current>div:only-child {grid-column:1/-1}
 .life-reading-current h2 {font-size:25px;line-height:1.22;letter-spacing:-.035em;margin:8px 0 4px}
-.life-reading-current p {font-size:13px;margin:5px 0 14px}
+.life-reading-current p {font-size:var(--text-small);margin:5px 0 14px}
 .life-book-cover-button,.life-shelf-cover {border:0;background:none;padding:0;width:100%;text-align:left}
 .life-book-cover {position:relative;display:grid;align-items:end;min-height:175px;height:auto;aspect-ratio:2/3;border-radius:9px;overflow:hidden;background:#39584d;color:white;padding:12px}
 .life-book-cover::before {content:"";position:absolute;left:12px;top:12px;width:28px;height:2px;border-radius:4px;background:#ffffff9c}
 .life-book-cover strong,.life-book-cover small {display:block;font-size:14px;overflow-wrap:anywhere}
-.life-book-cover small {font-size:10px}
+.life-book-cover small {font-size:var(--text-small)}
 .life-book-cover img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.life-tag {display:inline-flex;gap:6px;align-items:center;border-radius:99px;padding:3px 9px;background:var(--life-tint);color:var(--life-primary);font-size:11px;font-weight:800}
+.life-tag {display:inline-flex;gap:6px;align-items:center;border-radius:99px;padding:3px 9px;background:var(--life-tint);color:var(--life-primary);font-size:var(--text-small);font-weight:800}
 .life-reading-progress {display:flex;align-items:center;gap:13px}
 .life-reading-progress progress {width:100%;height:10px;border:0;border-radius:10px;accent-color:var(--life-primary)}
 .life-reading-actions {display:flex;flex-wrap:wrap;gap:6px}
-.life-reading-actions button {border:0;border-radius:9px;background:var(--life-tint);min-height:34px;padding:4px 9px;color:var(--life-text);font-size:12px;font-weight:750;display:flex;align-items:center;gap:4px}
+.life-reading-actions button {border:0;border-radius:9px;background:var(--life-tint);min-height:34px;padding:4px 9px;color:var(--life-text);font-size:var(--text-small);font-weight:750;display:flex;align-items:center;gap:4px}
 .life-reading-actions button.finish {background:var(--life-primary);color:#fff}
 .life-reading-goal {display:grid;justify-items:center;text-align:center;gap:10px}
 .life-shelf-head {display:flex;align-items:center;justify-content:space-between;padding:16px 20px 0;background:white;margin-top:16px;border-radius:24px 24px 0 0;gap:12px}
@@ -105,10 +105,10 @@
 .life-section-diary {display:flow-root}
 .life-diary-compose {padding:22px 24px;margin:0 0 20px;border:2px solid var(--life-primary);border-radius:24px;background:#fff}
 .life-diary-compose-head,.life-diary-compose footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
-.life-diary-compose-head>label,.life-mood>span {font-size:12px;color:var(--life-muted);font-weight:700}
+.life-diary-compose-head>label,.life-mood>span {font-size:var(--text-small);color:var(--life-muted);font-weight:700}
 .life-diary-compose textarea {display:block;width:100%;border:0;padding:14px 0;background:none;resize:vertical;color:var(--life-text);font-size:15px}
 .life-diary-extras {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
-.life-diary-extras label {display:grid;gap:5px;color:var(--life-muted);font-size:13px}
+.life-diary-extras label {display:grid;gap:5px;color:var(--life-muted);font-size:var(--text-small)}
 .life-diary-extras input {width:100%;border:1px solid var(--life-line);border-radius:8px;padding:7px}
 .life-mood {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .life-mood button {height:36px;min-width:36px;border:1px solid var(--life-line);border-radius:11px;background:var(--life-bg);color:var(--life-text);font-weight:800}
@@ -120,18 +120,18 @@
 .life-diary-review[open] .diary-review {background:white;color:var(--life-text);margin:0 8px 8px}
 .life-section-diary>.product-search,.life-section-diary>.record-layout-diary {width:60%}
 .life-diary-tags {display:flex;flex-wrap:wrap;gap:6px}
-.life-diary-tags button {border:0;border-radius:99px;background:var(--life-tint);color:var(--life-primary);font-size:11px;padding:4px 9px}
+.life-diary-tags button {border:0;border-radius:99px;background:var(--life-tint);color:var(--life-primary);font-size:var(--text-small);padding:4px 9px}
 .life-section-diary .record-head {margin-bottom:2px}
 .life-cross.cross-insights {position:relative;border:0;background:none;padding:0}
 .life-cross-refresh {position:absolute;right:0;top:-62px}
 .life-cross-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .life-cross-grid h3 {display:flex;align-items:center;gap:8px;margin:0 0 12px}
-.life-cross-grid h3 i {width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:12px;background:var(--life-dark);color:#fff}
+.life-cross-grid h3 i {width:26px;height:26px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:var(--text-small);background:var(--life-dark);color:#fff}
 .life-cross-grid .cross-module-options {display:flex;flex-wrap:wrap;gap:6px}
-.life-cross-grid .cross-module-options button {min-height:34px;display:flex;align-items:center;gap:5px;border-radius:10px;border:1px solid var(--life-line);background:white;padding:4px 7px;font-size:12px;font-weight:750;color:var(--life-text)}
+.life-cross-grid .cross-module-options button {min-height:34px;display:flex;align-items:center;gap:5px;border-radius:10px;border:1px solid var(--life-line);background:white;padding:4px 7px;font-size:var(--text-small);font-weight:750;color:var(--life-text)}
 .life-cross-grid .cross-module-options button svg {color:var(--life-accent)}
 .life-cross-grid .cross-module-options button[aria-pressed=true] {background:var(--life-tint);border-color:var(--life-accent)}
-.life-cross-grid p {font-size:12px}
+.life-cross-grid p {font-size:var(--text-small)}
 .life-cross-grid .cross-controls {margin-top:8px}
 .life-cross-days {display:flex;align-items:center;gap:12px}
 .life-cross-days strong {font-size:21px}
@@ -160,7 +160,7 @@
   .life-record-heading,.life-finance-month {gap:6px}
   .life-record-heading h1 {font-size:30px}
   .life-record-heading {flex-wrap:wrap;align-items:center}
-  .life-record-heading .button {font-size:11px}
+  .life-record-heading .button {font-size:var(--text-small)}
   .life-finance-panels,.life-health-panels,.life-reading-grid,.life-cross-grid {grid-template-columns:1fr}
   .life-finance-totals {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .life-finance-balance {grid-column:1/-1}
@@ -175,7 +175,7 @@
   .life-reading-current {grid-template-columns:86px minmax(0,1fr);gap:13px}
   .life-reading-current h2 {font-size:19px}
   .life-book-cover {min-height:124px}
-  .life-book-cover strong {font-size:11px}
+  .life-book-cover strong {font-size:var(--text-small)}
   .life-diary-aside,.life-section-diary>.product-search,.life-section-diary>.record-layout-diary {width:100%;float:none;margin-left:0}
   .life-diary-aside {margin-bottom:16px}
   .life-diary-compose {padding:14px}
@@ -205,7 +205,7 @@
 .life-list-actions {grid-column:2}
 .life-list-shop {grid-column:3;justify-self:end}
 .app-layout .life-lists .list-menu {grid-column:4;margin:0;justify-self:end}
-.app-layout .life-list-filters label {display:flex;gap:6px;align-items:center;color:var(--life-muted);font-size:13px}
+.app-layout .life-list-filters label {display:flex;gap:6px;align-items:center;color:var(--life-muted);font-size:var(--text-small)}
 .app-layout .life-list-filters input {accent-color:var(--life-primary)}
 .app-layout .life-lists .inline-add {background:#fff;border:1px solid var(--life-line);border-radius:16px;margin:14px 0}
 .app-layout .life-list-groups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
@@ -218,8 +218,8 @@
 .shopping-mode :is(.list-progress,.list-collection) {display:none}
 .life-calendar-context {margin-top:18px}
 .life-calendar-context fieldset {border:0;padding:0;margin:12px 0;display:grid;gap:8px}
-.life-calendar-context legend {font-size:11px;text-transform:uppercase;letter-spacing:.07em;font-weight:800;color:var(--life-muted);padding:10px 0}
-.life-calendar-context label {display:flex;align-items:center;gap:7px;font-size:12px}
+.life-calendar-context legend {font-size:var(--text-small);text-transform:uppercase;letter-spacing:.07em;font-weight:800;color:var(--life-muted);padding:10px 0}
+.life-calendar-context label {display:flex;align-items:center;gap:7px;font-size:var(--text-small)}
 .life-calendar-context input {accent-color:var(--life-primary)}
 .life-calendar-context .mini-calendar {min-width:0}
 @media(min-width:1200px){.app-layout .view-lists .list-collection{display:none}}
@@ -231,11 +231,11 @@
 }
 @media(max-width:760px){
   .app-layout .life-list-groups {grid-template-columns:1fr}
-  .life-list-actions .button {font-size:12px}
+  .life-list-actions .button {font-size:var(--text-small)}
 }
 
 .life-habit-month {grid-column:1/-1;border-top:1px solid var(--life-subtle);padding-top:13px;margin-top:4px}
-.life-habit-month small {display:block;color:var(--life-muted);font-size:11px;margin-bottom:7px}
+.life-habit-month small {display:block;color:var(--life-muted);font-size:var(--text-small);margin-bottom:7px}
 .life-habit-month>div {display:grid;grid-template-columns:repeat(7,12px);gap:4px}
 .life-habit-month i {width:12px;height:12px;border-radius:3px;background:#e5ede6}
 .life-habit-month i[data-state=done] {background:var(--life-primary)}
@@ -249,12 +249,12 @@
 .diary-calendar-grid button[data-mood="5"] {background:var(--life-primary);color:white}
 .life-budget-overview {margin-bottom:22px}
 .life-budget-overview>header {display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:16px}
-.life-budget-overview label {display:flex;gap:6px;margin-left:auto;align-items:center;font-size:13px}
+.life-budget-overview label {display:flex;gap:6px;margin-left:auto;align-items:center;font-size:var(--text-small)}
 .life-budget-overview select,.hub-filter-row input {border:1px solid var(--life-line);border-radius:9px;padding:8px;background:white}
 .life-budget-tiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
 .life-budget-tiles>.life-card {padding:18px}
 .life-budget-tiles>.life-card>div {display:flex;align-items:center;gap:12px;margin-top:12px}
-.life-budget-tiles>.life-card>div span {font-size:13px}
+.life-budget-tiles>.life-card>div span {font-size:var(--text-small)}
 .life-budget-tiles>.life-card>div strong {font-size:21px}
 .life-budget-tiles>.life-card>div small {display:block;color:var(--life-muted);margin-top:2px}
 .hub-filter-row form {display:flex;gap:7px}
@@ -276,8 +276,8 @@
   .life-habit-icons {margin:12px 0}
 }
 
-.life-sleep-axis {display:flex;justify-content:space-between;margin:15px 55px 6px 66px;color:var(--life-muted);font-size:10px}
-.life-sleep-row {display:grid;grid-template-columns:57px minmax(0,1fr) 48px;gap:9px;align-items:center;margin:7px 0;font-size:12px;color:var(--life-muted)}
+.life-sleep-axis {display:flex;justify-content:space-between;margin:15px 55px 6px 66px;color:var(--life-muted);font-size:var(--text-small)}
+.life-sleep-row {display:grid;grid-template-columns:57px minmax(0,1fr) 48px;gap:9px;align-items:center;margin:7px 0;font-size:var(--text-small);color:var(--life-muted)}
 .life-sleep-row strong {color:var(--life-text);text-align:right}
 .life-sleep-lane {position:relative;background:#f0f0f8;height:19px;border-radius:8px;overflow:hidden}
 .life-sleep-lane i {position:absolute;inset:0 auto 0;background:var(--life-indigo);border-radius:8px;min-width:2px}
@@ -302,11 +302,11 @@
 .finance-subnav button {min-height:44px;padding:6px 16px;border:1px solid var(--border,#d8dfdc);border-radius:24px;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .finance-subnav button[aria-current="page"] {background:var(--ink,#182923);color:white;border-color:transparent}
 
-.review-help {margin-top:10px;font-size:13px}
+.review-help {margin-top:10px;font-size:var(--text-small)}
 .review-help summary {width:fit-content;max-width:100%;min-height:44px;align-content:center;cursor:pointer;font-weight:650}
 .review-help p {max-width:75ch;margin:0 0 10px}
 .comparison-measures {display:grid;gap:8px;margin:16px 0}
-.comparison-measures>div {display:grid;align-items:center;gap:8px;grid-template-columns:minmax(75px,1fr) minmax(35px,1.2fr) auto;font-size:12px}
+.comparison-measures>div {display:grid;align-items:center;gap:8px;grid-template-columns:minmax(75px,1fr) minmax(35px,1.2fr) auto;font-size:var(--text-small)}
 .comparison-measures i {height:7px;border-radius:8px;background:#e9efe9}
 .comparison-measures b {display:block;height:100%;border-radius:inherit;background:#29594b}
 .comparison-measures>div+div b {background:#84998e}

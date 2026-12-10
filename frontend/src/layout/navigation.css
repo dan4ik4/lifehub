@@ -4,7 +4,7 @@
   --life-rail:#eef2ed;
   --life-surface:#fff;
   --life-text:#172822;
-  --life-muted:#62746b;
+  --life-muted:#4f6258;
   --life-subtle:#e9eee8;
   --life-line:#dbe4db;
   --life-primary:#245447;
@@ -18,7 +18,7 @@
   --life-gold:#89600e;
   --life-gold-tint:#f6ecd3;
   --life-radius:24px;
-  --life-rail-width:76px;
+  --life-rail-width:88px;
   --life-context-width:200px;
 }
 .theme-plans {--life-accent:var(--life-indigo);--life-tint:var(--life-indigo-tint)}
@@ -49,7 +49,7 @@ body:has(.life-rail) {background:var(--life-bg);color:var(--life-text)}
 .life-rail-button>span {width:44px;height:44px;border-radius:15px;background:var(--life-tint);color:var(--life-accent)}
 .life-rail-button[aria-current]>span {background:var(--life-accent);color:white}
 .life-rail-button[aria-current] small {font-weight:800;color:var(--life-text)}
-.life-rail-button small {white-space:nowrap;font-size:10px;line-height:1.2}
+.life-rail-button small {white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .life-rail-button:hover>span {filter:brightness(.96)}
 .life-rail-button>.life-rail-ai {background:var(--life-dark);color:#d9f0e3}
 .life-rail-settings {background:none;color:var(--life-muted);border:0;width:36px;height:34px;display:grid;place-items:center}
@@ -61,20 +61,20 @@ body:has(.life-rail) {background:var(--life-bg);color:var(--life-text)}
 }
 .life-context>header {padding:0 10px 8px;display:grid;gap:3px}
 .life-context>header strong {font-size:17px;line-height:1.26;font-weight:800}
-.life-context>header small {font-size:12px;color:var(--life-muted)}
+.life-context>header small {font-size:var(--text-small);color:var(--life-muted)}
 .life-context-search,.life-context-links button,.life-context-pins button {
   width:100%;display:flex;gap:9px;align-items:center;text-align:left;padding:0 10px;color:var(--life-text);
-  border:0;background:transparent;border-radius:10px;min-height:40px;font-size:13px;font-weight:650;
+  border:0;background:transparent;border-radius:10px;min-height:40px;font-size:var(--text-small);font-weight:650;
 }
 .life-context-search {background:var(--life-subtle);min-height:35px;margin-bottom:10px;color:var(--life-muted)}
-.life-context-search kbd {margin-left:auto;background:white;border-radius:6px;font-size:10px;padding:2px 5px}
+.life-context-search kbd {margin-left:auto;background:white;border-radius:6px;font-size:var(--text-small);padding:2px 5px}
 .life-context-links button svg {color:var(--life-muted);flex:none}
 .life-context-links button:hover,.life-context-links button[aria-current],.life-context-pins button:hover {background:white}
 .life-context-links button[aria-current] {font-weight:800}
 .life-context-links button[aria-current] svg {color:var(--life-accent)}
 .life-context-pins {margin-top:24px}
 .life-context-pins summary {cursor:pointer;padding-block:5px}
-.life-context-pins :is(h2,summary) {text-transform:uppercase;letter-spacing:.07em;font-size:11px;color:var(--life-muted);margin:0 10px 7px}
+.life-context-pins :is(h2,summary) {text-transform:uppercase;letter-spacing:.07em;font-size:var(--text-small);color:var(--life-muted);margin:0 10px 7px}
 .life-context-pins button {min-height:35px}
 .life-context-pins i {width:6px;height:6px;border-radius:50%;background:var(--life-accent);flex:none}
 .life-context-pins small {margin-left:auto;color:var(--life-muted)}
@@ -83,7 +83,7 @@ body:has(.life-rail) {background:var(--life-bg);color:var(--life-text)}
 .app-layout .product-main,.app-layout .workspace-content {max-width:1440px;padding:32px 40px 116px}
 .app-layout .product-title,.app-layout .page-header {display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}
 .life-page-eyebrow {
-  display:block;margin:0 0 7px;color:var(--life-muted);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.075em;
+  display:block;margin:0 0 7px;color:var(--life-muted);font-size:var(--text-small);font-weight:800;text-transform:uppercase;letter-spacing:.075em;
 }
 .app-layout .product-title h1,.app-layout .page-header h1,.life-home-title h1 {
   font-size:42px;font-weight:800;line-height:1.19;letter-spacing:-.055em;color:var(--life-text);margin:0;
@@ -125,8 +125,8 @@ body:has(.life-rail) {background:var(--life-bg);color:var(--life-text)}
 .life-card h3 {font-size:17px}
 .life-card p {color:var(--life-muted);line-height:1.5}
 .life-card-head {display:flex;align-items:start;justify-content:space-between;gap:12px}
-.life-card-head p {margin:4px 0 0;font-size:13px}
-.life-text-link {border:0;background:none;color:var(--life-primary);display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:13px;padding:6px 0}
+.life-card-head p {margin:4px 0 0;font-size:var(--text-small)}
+.life-text-link {border:0;background:none;color:var(--life-primary);display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:var(--text-small);padding:6px 0}
 .life-ring {display:block;transform:rotate(-90deg);overflow:visible}
 .life-ring .life-ring-value {transition:stroke-dasharray .6s ease}
 .modal.assistant-modal {width:min(420px,100%);background:white;color:var(--life-text);border-color:var(--life-line);box-shadow:none}
@@ -168,7 +168,7 @@ body:has(.life-rail) {background:var(--life-bg);color:var(--life-text)}
   .app-layout .product-title h1,.app-layout .page-header h1,.life-home-title h1 {font-size:30px;letter-spacing:-.055em}
   .app-layout .product-tabs {margin:0 -16px 13px;padding:0 16px;scrollbar-width:none}
   .app-layout .page-actions {padding:0;gap:5px}
-  .app-layout .page-actions .button {font-size:12px;padding-inline:9px}
+  .app-layout .page-actions .button {font-size:var(--text-small);padding-inline:9px}
   .app-layout .page-actions .refresh-button {display:none}
   .app-layout .day-layout {display:grid;grid-template-columns:1fr}
   .app-layout :is(.task-panel,.agenda-panel,.life-card) {padding:18px}
@@ -179,7 +179,7 @@ body:has(.life-rail) {background:var(--life-bg);color:var(--life-text)}
     bottom:calc(16px + env(safe-area-inset-bottom));height:68px;padding:7px;background:white;
     border:1px solid var(--life-line);border-radius:22px;box-shadow:none;
   }
-  .life-tab-bar.hub-mobile-nav button {background:none;border:0;color:var(--life-muted);min-width:0;justify-content:center;font-size:10px;border-radius:12px}
+  .life-tab-bar.hub-mobile-nav button {background:none;border:0;color:var(--life-muted);min-width:0;justify-content:center;font-size:var(--text-small);border-radius:12px}
   .life-tab-bar.hub-mobile-nav button[aria-current] {background:transparent;color:var(--life-primary)}
   .life-tab-bar.hub-mobile-nav button.hub-mobile-add {background:var(--life-primary);color:#fff;border-radius:18px;place-self:center;width:min(100%,52px);height:52px;display:grid;place-items:center;padding:0}
   .app-layout .app-main {

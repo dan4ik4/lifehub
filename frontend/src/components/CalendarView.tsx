@@ -116,11 +116,14 @@ export function calendarDayBlocks(day: string, timezone: string, calendar: Calen
   }
   return [...events, ...timedTasks];
 }
-export function layoutBlocks<T extends { start: number; end: number }>(blocks: T[]): (T & { lane: number; lanes: number })[] {
+export function layoutBlocks<T extends { start: number; end: number }>(
+  blocks: T[], minimumHeight = 0,
+): (T & { lane: number; lanes: number })[] {
   const sorted = [...blocks].sort((a, b) => a.start - b.start || b.end - a.end), result: (T & { lane: number; lanes: number })[] = [];
   let group: T[] = [], groupEnd = -1;
-  function flush() { const ends: number[] = []; const laid = group.map(block => { let lane = ends.findIndex(end => end <= block.start); if (lane < 0) lane = ends.length; ends[lane] = block.end; return { ...block, lane }; }); result.push(...laid.map(block => ({ ...block, lanes: ends.length }))); group = []; }
-  for (const block of sorted) { if (group.length && block.start >= groupEnd) flush(); group.push(block); groupEnd = group.length === 1 ? block.end : Math.max(groupEnd, block.end); }
+  const endOf = (block:T) => Math.max(block.end, block.start + minimumHeight);
+  function flush() { const ends: number[] = []; const laid = group.map(block => { let lane = ends.findIndex(end => end <= block.start); if (lane < 0) lane = ends.length; ends[lane] = endOf(block); return { ...block, lane }; }); result.push(...laid.map(block => ({ ...block, lanes: ends.length }))); group = []; }
+  for (const block of sorted) { if (group.length && block.start >= groupEnd) flush(); group.push(block); groupEnd = group.length === 1 ? endOf(block) : Math.max(groupEnd, endOf(block)); }
   if (group.length) flush(); return result;
 }
 export function CalendarView({ selected, onSelect, timezone, calendar, tasks, onEvent, onTask, onCreate, onMove }: {
@@ -192,6 +195,7 @@ export function CalendarView({ selected, onSelect, timezone, calendar, tasks, on
     }),
   ].sort((a,b) => a.time.localeCompare(b.time));
   const agendaItems = [...new Map(agenda.map(item => [item.key,item])).values()];
+  const calendarColumns = {gridTemplateColumns: `74px repeat(${days.length}, minmax(0,1fr))`};
   return <section className="calendar-panel panel">
     <header className="calendar-toolbar">
       <div className="calendar-range">
@@ -224,9 +228,35 @@ export function CalendarView({ selected, onSelect, timezone, calendar, tasks, on
         </button>;
       })}
     </div> : <>
-    <div className={`calendar-overflow ${view}`}><div className="calendar-inner"><div className="calendar-day-heads" style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0,1fr))` }}><span className="timezone-abbr" title={timezone}>{calendarOffsetLabel(selected, timezone)}</span>{days.map(day => <button className={`day-head ${day === today ? 'is-today' : ''}`} key={day} onClick={() => onSelect(day)} aria-label={t("Выбрать {0}", dayLabel(day))}><span>{dayLabel(day, { weekday: 'short' })}</span><strong>{Number(day.slice(-2))}</strong></button>)}</div>
-      <div className="all-day-grid" style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0,1fr))` }}><span className="all-day-label">{t("Весь")}<br />{t("день")}</span>{days.map(day => <div className="all-day-cell" key={day}>{getEvents(day).filter(e => e.all_day).map(event => <button className="all-day-event" key={`${event.id}:${event.occurrence_at}`} onClick={() => onEvent(event)}>{event.title}</button>)}{getTasks(day).filter(({ task }) => task.all_day).map(({ task, occurrence }) => <button className={`all-day-task ${occurrence.status === 'completed' ? 'done' : ''}`} key={`${task.id}:${occurrence.occurrence_at}`} onClick={() => onTask(task, occurrence)}>{task.title}</button>)}</div>)}</div>
-      <div className="calendar-scroll" ref={scroll}><div className="calendar-time-grid" style={{ gridTemplateColumns: `58px repeat(${days.length}, minmax(0,1fr))` }}><div className="hour-axis">{Array.from({ length: 24 }, (_, h) => <span key={h} style={{ top: h * 60 }}>{String(h).padStart(2, '0')}:00</span>)}</div>{days.map(day => <div className="calendar-day-column" key={day} onDragOver={event=>{if(dragged.current)event.preventDefault();}} onDrop={event=>drop(event,day)}>{Array.from({ length: 24 }, (_, h) => <button className="hour-slot" key={h} aria-label={t("Создать событие {0} в {1}:00", dayLabel(day), h)} style={{ top: h * 60 }} onClick={() => onCreate(day, `${String(h).padStart(2, '0')}:00`)}><Plus size={13} /></button>)}{layoutBlocks(calendarDayBlocks(day, timezone, calendar, tasks)).map(block => <button key={block.id} draggable={!!onMove&&!!block.event&&!block.event.external_read_only&&!block.event.recurrence} onDragStart={event=>{if(block.event)beginDrag(event,block.event);}} onDragEnd={()=>{dragged.current=null;}} className={`calendar-block block-${block.color} ${block.completed ? 'done' : ''}`} style={{ top: block.start, height: Math.max(1, block.end - block.start - (block.end - block.start > 6 ? 3 : 0)), padding: block.end - block.start < 24 ? '0 4px' : undefined, boxSizing: 'border-box', left: `calc(${block.lane / block.lanes * 100}% + 4px)`, width: `calc(${100 / block.lanes}% - 8px)` }} onClick={() => block.event ? onEvent(block.event) : onTask(block.task!, block.occurrence)} title={`${block.title} · ${dayLabel(day)} · ${blockLabel(block)}`} aria-label={`${block.title}, ${dayLabel(day)}, ${blockLabel(block)}`}><strong>{block.title}</strong>{block.end - block.start > 38 && <span>{blockLabel(block)}{block.kind === 'task' ? t(" · Задача") : ''}</span>}{block.event?.notes && block.end - block.start > 70 && <p>{block.event.notes}</p>}</button>)}{day === today && <div className="current-time-line" style={{ top: minutesOfDay(new Date().toISOString(), timezone) }}><i /></div>}</div>)}</div></div>
+    <div className={`calendar-overflow ${view}`}><div className="calendar-inner"><div className="calendar-day-heads" style={calendarColumns}><span className="timezone-abbr" title={timezone}>{calendarOffsetLabel(selected, timezone)}</span>{days.map(day => <button className={`day-head ${day === today ? 'is-today' : ''}`} key={day} onClick={() => onSelect(day)} aria-label={t("Выбрать {0}", dayLabel(day))}><span>{dayLabel(day, { weekday: 'short' })}</span><strong>{Number(day.slice(-2))}</strong></button>)}</div>
+      <div className="all-day-grid" style={calendarColumns}><span className="all-day-label">{t("Весь")}<br />{t("день")}</span>{days.map(day => <div className="all-day-cell" key={day}>{getEvents(day).filter(e => e.all_day).map(event => <button className="all-day-event" key={`${event.id}:${event.occurrence_at}`} onClick={() => onEvent(event)}>{event.title}</button>)}{getTasks(day).filter(({ task }) => task.all_day).map(({ task, occurrence }) => <button className={`all-day-task ${occurrence.status === 'completed' ? 'done' : ''}`} key={`${task.id}:${occurrence.occurrence_at}`} onClick={() => onTask(task, occurrence)}>{task.title}</button>)}</div>)}</div>
+      <div className="calendar-scroll" ref={scroll}><div className="calendar-time-grid" style={calendarColumns}>
+        <div className="hour-axis">{Array.from({ length: 24 }, (_, h) => <span key={h} style={{ top: h * 60 }}>{String(h).padStart(2, '0')}:00</span>)}</div>
+        {days.map(day => <div className="calendar-day-column" key={day} onDragOver={event=>{if(dragged.current)event.preventDefault();}} onDrop={event=>drop(event,day)}>
+          {Array.from({ length: 24 }, (_, h) => <button className="hour-slot" key={h} aria-label={t("Создать событие {0} в {1}:00", dayLabel(day), h)} style={{ top: h * 60 }} onClick={() => onCreate(day, `${String(h).padStart(2, '0')}:00`)}><Plus size={13} /></button>)}
+          {layoutBlocks(calendarDayBlocks(day, timezone, calendar, tasks),22).map(block => {
+            const duration=block.end-block.start;
+            const compact=duration<45;
+            const label=blockLabel(block);
+            return <button key={block.id}
+              draggable={!!onMove&&!!block.event&&!block.event.external_read_only&&!block.event.recurrence}
+              onDragStart={event=>{if(block.event)beginDrag(event,block.event);}}
+              onDragEnd={()=>{dragged.current=null;}}
+              className={`calendar-block block-${block.color}${compact?' compact':''}${block.completed?' done':''}`}
+              style={{top:block.start,height:Math.max(22,duration-3),
+                left:`calc(${block.lane/block.lanes*100}% + 4px)`,width:`calc(${100/block.lanes}% - 8px)`}}
+              onClick={()=>block.event?onEvent(block.event):onTask(block.task!,block.occurrence)}
+              title={`${block.title} · ${dayLabel(day)} · ${label}`}
+              aria-label={`${block.title}, ${dayLabel(day)}, ${label}`}>
+              {compact&&<time>{blockTime(block.start)}</time>}
+              <strong>{block.title}</strong>
+              {!compact&&<time>{label}</time>}
+              {block.event?.notes&&duration>70&&<p>{block.event.notes}</p>}
+            </button>;
+          })}
+          {day===today&&<div className="current-time-line" style={{top:minutesOfDay(new Date().toISOString(),timezone)}}><i/></div>}
+        </div>)}
+      </div></div>
     </div></div><footer className="calendar-legend"><span><i className="green" />{t("События")}</span><span><i className="gold" />{t("Задачи")}</span><span className="calendar-hint"><CalendarDays size={13} />{t("Нажмите на свободное время, чтобы добавить событие")}</span></footer>
     </>}
   </section>;

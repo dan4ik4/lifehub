@@ -9,7 +9,7 @@
   background: #edf1e9;
   color: #26493e;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-small);
   cursor: pointer;
   margin-bottom: 8px;
 }
