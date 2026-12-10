@@ -118,7 +118,7 @@ export function Product({
             : !allowed ? <Locked onPlan={() => setSettings('plan')} module/>
             : module === 'goals_habits' ? <>
               <nav className="product-tabs life-goals-tabs" aria-label={t("Разделы целей и привычек")}>{[['',t("Сегодня")],['habits',t("Привычки")],['goals',t("Цели")],['stats',t("Статистика")]].map(([key,label])=><button key={key} className={(tab??'')===key?'active':''} onClick={()=>navigate(modulePath+(key?'/'+key:''))}>{label}</button>)}</nav>
-              <GoalsHabits user={user} notify={notify} view={tab} onDaySelected={()=>navigate(modulePath)} create={new URLSearchParams(search).get('new')} preset={new URLSearchParams(search).get('preset')}/>
+              <GoalsHabits user={user} notify={notify} view={tab} onDaySelected={()=>navigate(modulePath)} onOpenHabits={()=>gotoTab('habits')} create={new URLSearchParams(search).get('new')} preset={new URLSearchParams(search).get('preset')}/>
             </>
             : <>
               <nav className="product-tabs" aria-label={t("Подразделы")}>

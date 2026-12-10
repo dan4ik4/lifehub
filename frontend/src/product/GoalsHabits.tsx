@@ -1,11 +1,11 @@
 import { t, locale, translate } from '../lib/language';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Plus,Check,ChevronLeft,ChevronRight,Link2,MoreHorizontal,Target,ArrowUpRight,LoaderCircle} from 'lucide-react';
+import {Plus,Check,ChevronLeft,ChevronRight,Link2,MoreHorizontal,Target,ArrowUpRight,LoaderCircle,CalendarDays} from 'lucide-react';
 import {api,errorMessage} from '../lib/api';
-import {todayKey,shiftDay} from '../lib/dates';
+import {dayDate,dayLabel,todayKey,shiftDay} from '../lib/dates';
 import type {User,Notify} from '../lib/types';
 import {Modal,ConfirmDialog} from '../components/ui';
-import {scheduled,dayStats,monthDays} from './habitStats';
+import {habitSchedule,dayStats,monthDays} from './habitStats';
 import type {Habit,Checkin} from './habitStats';
 import './goals-habits.css';
 import {RecordDetail} from './details';
@@ -15,9 +15,10 @@ type Goal={id:string;title:string;description:string;due_date:string|null;status
 type Editor={kind:'habit';item?:Habit;goal?:string;preset?:string;weekdays?:number[]}|{kind:'goal';item?:Goal;preset?:string};
 const weekdays=[t("Пн"),t("Вт"),t("Ср"),t("Чт"),t("Пт"),t("Сб"),t("Вс")];
 const fmt=(n:unknown)=>Number(n||0).toLocaleString(locale,{maximumFractionDigits:2});
-const label=(day:string)=>new Date(day+'T12:00:00').toLocaleDateString(locale,{day:'numeric',month:'long'});
+const label=(day:string)=>dayLabel(day);
+const weekdayIndex=(day:string)=>(dayDate(day).getUTCDay()+6)%7;
 async function all<T>(path:string,signal:AbortSignal){let items:T[]=[];for(let offset=0;;offset+=100){const r=await api<{items:T[];has_more:boolean}>(`${path}?limit=100&offset=${offset}`,{signal});items=[...items,...r.items];if(!r.has_more)return items;}}
-export function GoalsHabits({user,notify,view,create,preset,onDaySelected}:{user:User;notify:Notify;view?:string;create?:string|null;preset?:string|null;onDaySelected:()=>void}){
+export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpenHabits}:{user:User;notify:Notify;view?:string;create?:string|null;preset?:string|null;onDaySelected:()=>void;onOpenHabits:()=>void}){
  const today=todayKey(user.timezone),pro=user.plan==='pro'||(user.plan==='trial'&&!!user.trial_ends&&Date.parse(user.trial_ends)>Date.now());
  const [day,setDay]=useState(today),[month,setMonth]=useState(today.slice(0,7)),[goals,setGoals]=useState<Goal[]>([]),[habits,setHabits]=useState<Habit[]>([]),[history,setHistory]=useState<Record<string,Checkin[]>>({});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[add,setAdd]=useState(false),[archive,setArchive]=useState(false);
@@ -29,22 +30,30 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected}:{user
      ? {kind:'habit',preset:t('Сон до 23:30'),weekdays:[0,1,2,3,4]}
      : {kind:'habit'});
  },[create,preset]);
- const stats=view==='stats';
+ const stats=view==='stats',firstHistoryDay=pro?undefined:shiftDay(today,-29);
  const sequence=useRef(0),refresh=useCallback(()=>setRevision(n=>n+1),[]);
  useEffect(()=>{window.addEventListener('lifehub:data-changed',refresh);return()=>window.removeEventListener('lifehub:data-changed',refresh);},[refresh]);
  useEffect(()=>{const c=new AbortController(),seq=++sequence.current;setLoading(true);setError('');
   (async()=>{try{const [g,h]=await Promise.all([all<Goal>('/goals',c.signal),all<Habit>('/habits',c.signal)]);
-   const start=stats?month+'-01':[day.slice(0,7)+'-01',shiftDay(day,-6)].sort()[0],end=stats?monthDays(month).at(-1)!:day;
-   const from=pro?start:[start,shiftDay(today,-29)].sort().at(-1)!;
+   const calendarMonth=stats?month:day.slice(0,7);
+   const firstOfMonth=calendarMonth+'-01',lastOfMonth=monthDays(calendarMonth).at(-1)!;
+   const start=stats?firstOfMonth:[firstOfMonth,shiftDay(day,-6)].sort()[0];
+   const end=lastOfMonth<today?lastOfMonth:today;
+   const from=firstHistoryDay&&firstHistoryDay>start?firstHistoryDay:start;
    const entries:Record<string,Checkin[]>={};
-   for(let i=0;i<h.length;i+=8){await Promise.all(h.slice(i,i+8).map(async habit=>{entries[habit.id]=from>end?[]:(await api<{items:Checkin[]}>(`/habits/${habit.id}/checkins?from=${from}&to=${end}`,{signal:c.signal})).items;}));}
+   const active=h.filter(habit=>!habit.archived);
+   for(let i=0;i<active.length;i+=8){await Promise.all(active.slice(i,i+8).map(async habit=>{entries[habit.id]=from>end?[]:(await api<{items:Checkin[]}>(`/habits/${habit.id}/checkins?from=${from}&to=${end}`,{signal:c.signal})).items;}));}
    if(seq===sequence.current){setGoals(g);setHabits(h);setHistory(entries);}
   }catch(e){if(!c.signal.aborted)setError(errorMessage(e));}finally{if(!c.signal.aborted)setLoading(false);}})();return()=>c.abort();
- },[day,month,stats,revision,pro,today]);
+ },[day,month,stats,revision,firstHistoryDay,today]);
  async function act(work:()=>Promise<unknown>,message:string){setBusy(true);setError('');try{await work();notify(message);refresh();return true;}catch(e){setError(errorMessage(e));return false;}finally{setBusy(false);}}
  async function mark(h:Habit,v:number){return act(()=>api(`/habits/${h.id}/checkins`,{method:'POST',body:{day,value:v,version:h.version}}),v?t("Прогресс сохранён"):t("Отметка отменена"));}
- const active=habits.filter(h=>!h.archived),due=active.filter(h=>scheduled(h,day,today,user.timezone)),summary=dayStats(habits,history,day,today,user.timezone);
+ const active=habits.filter(h=>!h.archived).map(habit=>({habit,scheduled:habitSchedule(habit,user.timezone)}));
+ const due=active.filter(({scheduled})=>scheduled(day,today));
+ const cards=view==='habits'?[...due,...active.filter(({scheduled})=>!scheduled(day,today))]:due;
+ const summary=dayStats(habits,history,day,today,user.timezone);
  const visibleGoals=goals.filter(g=>g.status==='active'),days=monthDays(month);
+ const week=Array.from({length:7},(_,i)=>shiftDay(day,i-6)),cardMonth=monthDays(day.slice(0,7));
  const getValue=(h:Habit,d=day)=>Number(history[h.id]?.find(c=>c.day===d)?.value||0);
  const openHabit=(h:Habit)=>{setEditor({kind:'habit',item:h});setError('');};
  const openGoal=(g:Goal)=>{setEditor({kind:'goal',item:g});setError('');};
@@ -53,15 +62,37 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected}:{user
   <div className="gh-toolbar"><div><button className="button primary" onClick={()=>setAdd(true)}><Plus size={17}/>{t("Добавить")}</button></div></div>
   {error&&!editor&&!entry&&<div role="alert" className="gh-error">{error}<button className="text-button" onClick={refresh}>{t("Повторить")}</button></div>}
   {!view&&<div className="gh-day"><div><span className="eyebrow">{day===today?t("СЕГОДНЯ"):label(day)}</span><h2>{loading?t("Загружаю ваш день…"):summary.due?t("{0} из {1} привычек выполнено", summary.done, summary.due):t("День в вашем ритме")}</h2><p>{summary.due&&summary.done===summary.due?t("Всё на сегодня сделано. Хорошая работа."):t("Каждая отметка — ещё один небольшой шаг вперёд.")}</p><div className="gh-track" role="progressbar" aria-label={t("Выполнение привычек")} aria-valuenow={summary.percent||0} aria-valuemin={0} aria-valuemax={100}><i style={{width:`${summary.percent||0}%`}}/></div></div><span className="gh-percent">{summary.percent??0}<small>%</small></span></div>}
-  {view!=='goals'&&<><div className="gh-section-head"><h2>{t("Привычки")}</h2><div className="gh-date"><button className="icon-button" aria-label={t("Предыдущий день")} disabled={loading||busy||(!pro&&day<=shiftDay(today,-29))} onClick={()=>setDay(shiftDay(day,-1))}><ChevronLeft size={18}/></button><label><span className="sr-only">{t("Дата привычек")}</span><input type="date" max={today} min={pro?undefined:shiftDay(today,-29)} value={day} onChange={e=>{if(e.target.value&&e.target.value<=today)setDay(e.target.value);}}/></label><button className="icon-button" aria-label={t("Следующий день")} disabled={day>=today||loading||busy} onClick={()=>setDay(shiftDay(day,1))}><ChevronRight size={18}/></button></div></div>
+  {view!=='goals'&&<><div className="gh-section-head"><h2>{t("Привычки")}</h2><div className="gh-date"><button className="icon-button" aria-label={t("Предыдущий день")} disabled={loading||busy||!!firstHistoryDay&&day<=firstHistoryDay} onClick={()=>setDay(shiftDay(day,-1))}><ChevronLeft size={18}/></button><label><span className="sr-only">{t("Дата привычек")}</span><input type="date" max={today} min={firstHistoryDay} value={day} onChange={e=>{if(e.target.value&&e.target.validity.valid)setDay(e.target.value);}}/></label><button className="icon-button" aria-label={t("Следующий день")} disabled={day>=today||loading||busy} onClick={()=>setDay(shiftDay(day,1))}><ChevronRight size={18}/></button></div></div>
   <div className="gh-habits" aria-busy={loading}>
-   {!loading&&!due.length&&<div className="gh-empty"><Target size={28}/><h3>{active.length?t("На этот день ничего не запланировано"):t("Начните с одной привычки")}</h3><p>{active.length?t("Другие привычки доступны в разделе «Привычки»."):t("Например, читать 10 минут или гулять после обеда.")}</p></div>}
-   {due.map(h=>{const v=getValue(h),done=v>=Number(h.target),goal=goals.find(g=>g.id===h.goal_id);return <article className={`gh-habit ${done?'gh-done':''}`} key={h.id}><button className="gh-check" aria-label={`${done?t("Отменить отметку"):t("Отметить")}: ${h.title}`} aria-pressed={done} disabled={busy||loading} onClick={()=>{if(h.kind==='boolean')void mark(h,done?0:1);else{setValue(String(v));setEntry(h);setError('');}}}>{done?<Check size={23}/>:h.kind==='boolean'?null:<Plus size={20}/>}</button><div className="gh-habit-copy"><h3>{h.title}</h3><p>{h.kind==='boolean'?(done?t("Выполнено"):t("Один шаг сегодня")):`${fmt(v)} / ${fmt(h.target)} ${h.unit}`}</p>{goal&&<button className="gh-link" onClick={()=>openGoal(goal)}><Link2 size={13}/>{h.contributes?t("Вклад в цель: "):t("Помогает цели: ")}{goal.title}<ArrowUpRight size={12}/></button>}</div>{view==='habits'&&<><div className="gh-week" aria-label={t("Последние семь дней")}>{Array.from({length:7},(_,i)=>shiftDay(day,i-6)).map(d=>{const planned=scheduled(h,d,today,user.timezone),complete=getValue(h,d)>=Number(h.target);return <span key={d} title={`${label(d)}: ${!planned?t("не запланировано"):complete?t("выполнено"):t("не выполнено")}`} className={planned?(complete?'yes':'no'):'off'}>{weekdays[(new Date(d+'T12:00:00').getDay()+6)%7]}<i>{complete&&planned?<Check size={12}/>:null}</i></span>;})}</div><div className="life-habit-month" aria-label={t("Отметки за месяц")}><small>{day.slice(0,7)}</small><div>
-          {monthDays(day.slice(0,7)).map((key,index)=><i key={key} style={index===0?{gridColumnStart:(new Date(key+'T12:00:00').getDay()+6)%7+1}:undefined} data-state={!scheduled(h,key,today,user.timezone)?'off':getValue(h,key)>=Number(h.target)?'done':'planned'}
-            title={label(key)+(getValue(h,key)>=Number(h.target)?t(" · выполнено"):'')}/>)}</div>
-        </div></>}<button className="icon-button" aria-label={t("Настроить привычку {0}", h.title)} onClick={()=>openHabit(h)}><MoreHorizontal size={20}/></button></article>;})}
+   {!loading&&!cards.length&&<div className="gh-empty"><Target size={28}/><h3>{active.length?t("На этот день ничего не запланировано"):t("Начните с одной привычки")}</h3>
+     {active.length?<button className="text-button" type="button" onClick={onOpenHabits}>{t('Показать все привычки')}</button>:<p>{t("Например, читать 10 минут или гулять после обеда.")}</p>}</div>}
+   {cards.map(({habit:h,scheduled})=>{
+     const v=getValue(h),goal=goals.find(g=>g.id===h.goal_id);
+     const stateFor=(key:string)=>!scheduled(key,today)?'off':firstHistoryDay&&key<firstHistoryDay?'unavailable':getValue(h,key)>=Number(h.target)?'done':'planned';
+     const state=stateFor(day),done=state==='done',canMark=done||state==='planned';
+     const states={off:t('не запланировано'),unavailable:t('История за этот день недоступна.'),done:t('выполнено'),planned:t('не выполнено')};
+     return <article className={`gh-habit ${done?'gh-done':''}`} key={h.id}>
+       {canMark?<button className="gh-check" type="button" aria-label={`${done?t("Отменить отметку"):t("Отметить")}: ${h.title}`} aria-pressed={done} disabled={busy||loading}
+         onClick={()=>{if(h.kind==='boolean')void mark(h,done?0:1);else{setValue(String(v));setEntry(h);setError('');}}}>
+         {done?<Check size={23}/>:h.kind==='boolean'?null:<Plus size={20}/>}</button>
+         :<span className="gh-check gh-check-off" aria-hidden="true"><CalendarDays size={20}/></span>}
+       <div className="gh-habit-copy"><h3>{h.title}</h3><p>{state==='off'?t('На этот день нет плана.'):state==='unavailable'?states.unavailable:
+         h.kind==='boolean'?(done?t("Выполнено"):t("Один шаг сегодня")):`${fmt(v)} / ${fmt(h.target)} ${h.unit}`}</p>
+         {goal&&<button className="gh-link" type="button" onClick={()=>openGoal(goal)}><Link2 size={13}/>{h.contributes?t("Вклад в цель: "):t("Помогает цели: ")}{goal.title}<ArrowUpRight size={12}/></button>}
+       </div>
+       <div className="gh-week" role="group" aria-label={t("Последние семь дней")}>
+         {week.map(key=>{const state=stateFor(key);return <span key={key} title={`${label(key)}: ${states[state]}`}
+           className={state==='done'?'yes':state==='planned'?'no':'off'}>{weekdays[weekdayIndex(key)]}<i>{state==='done'&&<Check size={12}/>}</i></span>;})}
+       </div>
+       <div className="life-habit-month" role="group" aria-label={t("Отметки за месяц")}>
+         <small><time dateTime={day.slice(0,7)}>{dayLabel(cardMonth[0],{month:'long',year:'numeric'})}</time></small>
+         <div>{cardMonth.map((key,index)=>{const state=stateFor(key);return <i key={key} style={index===0?{gridColumnStart:weekdayIndex(key)+1}:undefined}
+           data-state={state} title={`${label(key)}: ${states[state]}`}/>;})}</div>
+       </div>
+       <button className="icon-button" type="button" aria-label={t("Настроить привычку {0}", h.title)} onClick={()=>openHabit(h)}><MoreHorizontal size={20}/></button>
+     </article>;
+   })}
   </div>
-  {view==='habits'&&active.some(h=>!due.includes(h))&&<details className="gh-other"><summary>{t("Другие привычки ·")} {active.length-due.length}</summary>{active.filter(h=>!due.includes(h)).map(h=><button key={h.id} onClick={()=>openHabit(h)}>{h.title}<small>{h.weekdays.map(n=>weekdays[n]).join(', ')}</small></button>)}</details>}
   </>}
   {view==='goals'&&<><div className="gh-section-head"><div><h2>{t("Ваши цели")}</h2><p>{t("Видно, ради чего вы делаете эти шаги.")}</p></div></div>
   <div className="gh-goals">{!loading&&<div className="gh-empty life-goal-templates"><h3>{t("Новая цель")}</h3><p>{t("Выберите направление, чтобы начать.")}</p>
@@ -77,7 +108,7 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected}:{user
   {entry&&<Modal title={entry.title} description={t("Результат за {0}", label(day))} onClose={()=>!busy&&setEntry(null)}><form className="gh-form" onSubmit={async e=>{e.preventDefault();if(await mark(entry,Number(value)))setEntry(null);}}><label>{t("Всего за день")}{entry.unit?` (${entry.unit})`:''}<input type="number" min="0" max="9999999999" step="0.0001" required value={value} onChange={e=>setValue(e.target.value)}/></label><p>{t("План —")} {fmt(entry.target)} {entry.unit}{t(". Можно записать часть или поставить 0, чтобы отменить отметку.")}</p>{entry.contributes&&<p className="gh-hint">{t("Разница автоматически обновит вклад в связанную цель.")}</p>}{error&&<p role="alert" className="field-error">{error}</p>}<button className="button primary" disabled={busy}>{busy?<LoaderCircle size={16} className="spinner"/>:<Check size={16}/>}{t("Сохранить")}</button></form></Modal>}
   {remove?.item&&<ConfirmDialog title={t("Удалить {0}?", remove.kind==='habit'?t("привычку"):t("цель"))} description={remove.kind==='habit'?t("Привычка исчезнет из трекера. Её вклад в связанную цель также будет исключён."):t("Цель исчезнет из списка. Связанные привычки сохранятся.")} onClose={()=>setRemove(null)} onConfirm={async()=>{await api(`/${remove.kind==='habit'?'habits':'goals'}/${remove.item!.id}?version=${remove.item!.version}`,{method:'DELETE'});notify(t("Удалено"));refresh();}}/>}
   </>}
-  {stats&&<section className="life-habit-statistics" aria-label={t("Ваш месяц")}><div className="gh-stat-body"><label className="gh-month">{t("Месяц")}<input type="month" max={today.slice(0,7)} min={pro?undefined:shiftDay(today,-29).slice(0,7)} value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>{loading?<p role="status">{t("Загружаю статистику…")}</p>:error?<p role="alert">{error}</p>:<><div className="gh-calendar">{weekdays.map(w=><span className="gh-weekday" key={w}>{w}</span>)}{Array.from({length:(new Date(month+'-01T12:00:00').getDay()+6)%7},(_,i)=><span key={'blank'+i}/>)}{days.map(d=>{const s=dayStats(habits,history,d,today,user.timezone),unavailable=!pro&&d<shiftDay(today,-29),p=unavailable?null:s.percent;return <button key={d} disabled={d>today||unavailable} title={p===null?t("Нет запланированных привычек"):t("{0} из {1}", s.done, s.due)} className={`gh-cell ${p===null?'neutral':p===100?'green':p>=60?'yellow':p>=30?'orange':'red'}`} onClick={()=>{setDay(d);onDaySelected();}}><b>{Number(d.slice(-2))}</b><span>{p===null?'—':`${p}%`}</span></button>;})}</div><div className="gh-legend"><span>{t("Меньше")}</span><i className="red"/><i className="orange"/><i className="yellow"/><i className="green"/><span>{t("Всё выполнено")}</span></div><h3>{t("По дням")}</h3><svg className="gh-chart" viewBox="0 0 620 110" role="img" aria-label={t("График процента выполнения привычек за месяц")}>{days.map((d,i)=>{const s=dayStats(habits,history,d,today,user.timezone),p=!pro&&d<shiftDay(today,-29)?null:s.percent;return p===null?null:<rect key={d} x={i*20+3} y={100-p*.85} width="12" height={Math.max(2,p*.85)} rx="4" fill="currentColor"><title>{label(d)}: {p}%</title></rect>;})}</svg><h3>{t("По привычкам")}</h3>{active.map(h=>{const scheduledDays=days.filter(d=>scheduled(h,d,today,user.timezone)&&(pro||d>=shiftDay(today,-29))),done=scheduledDays.filter(d=>getValue(h,d)>=Number(h.target)).length,p=scheduledDays.length?Math.round(100*done/scheduledDays.length):0;return <div className="gh-stat-row" key={h.id}><div><strong>{h.title}</strong><span>{done} {t("из")} {scheduledDays.length} · {p}%</span></div><div className="gh-track"><i style={{width:`${p}%`}}/></div></div>;})}<p className="gh-footnote">{t("Будущие дни и дни без плана не снижают результат. Расчёт по текущему расписанию активных привычек.")}{!pro?t(" В Free доступна история последних 30 дней."):''}</p></>}</div></section>}
+  {stats&&<section className="life-habit-statistics" aria-label={t("Ваш месяц")}><div className="gh-stat-body"><label className="gh-month">{t("Месяц")}<input type="month" max={today.slice(0,7)} min={pro?undefined:shiftDay(today,-29).slice(0,7)} value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>{loading?<p role="status">{t("Загружаю статистику…")}</p>:error?<p role="alert">{error}</p>:<><div className="gh-calendar">{weekdays.map(w=><span className="gh-weekday" key={w}>{w}</span>)}{Array.from({length:weekdayIndex(month+'-01')},(_,i)=><span key={'blank'+i}/>)}{days.map(d=>{const s=dayStats(habits,history,d,today,user.timezone),unavailable=!pro&&d<shiftDay(today,-29),p=unavailable?null:s.percent;return <button key={d} disabled={d>today||unavailable} title={p===null?t("Нет запланированных привычек"):t("{0} из {1}", s.done, s.due)} className={`gh-cell ${p===null?'neutral':p===100?'green':p>=60?'yellow':p>=30?'orange':'red'}`} onClick={()=>{setDay(d);onDaySelected();}}><b>{Number(d.slice(-2))}</b><span>{p===null?'—':`${p}%`}</span></button>;})}</div><div className="gh-legend"><span>{t("Меньше")}</span><i className="red"/><i className="orange"/><i className="yellow"/><i className="green"/><span>{t("Всё выполнено")}</span></div><h3>{t("По дням")}</h3><svg className="gh-chart" viewBox="0 0 620 110" role="img" aria-label={t("График процента выполнения привычек за месяц")}>{days.map((d,i)=>{const s=dayStats(habits,history,d,today,user.timezone),p=!pro&&d<shiftDay(today,-29)?null:s.percent;return p===null?null:<rect key={d} x={i*20+3} y={100-p*.85} width="12" height={Math.max(2,p*.85)} rx="4" fill="currentColor"><title>{label(d)}: {p}%</title></rect>;})}</svg><h3>{t("По привычкам")}</h3>{active.map(({habit:h,scheduled})=>{const scheduledDays=days.filter(d=>scheduled(d,today)&&(!firstHistoryDay||d>=firstHistoryDay)),done=scheduledDays.filter(d=>getValue(h,d)>=Number(h.target)).length,p=scheduledDays.length?Math.round(100*done/scheduledDays.length):0;return <div className="gh-stat-row" key={h.id}><div><strong>{h.title}</strong><span>{done} {t("из")} {scheduledDays.length} · {p}%</span></div><div className="gh-track"><i style={{width:`${p}%`}}/></div></div>;})}<p className="gh-footnote">{t("Будущие дни и дни без плана не снижают результат. Расчёт по текущему расписанию активных привычек.")}{!pro?t(" В Free доступна история последних 30 дней."):''}</p></>}</div></section>}
  </section>;
 }
 function EditorForm({editor,goals,pro,busy,error,onClose,onSave,onDelete,onDetails}:{editor:Editor;goals:Goal[];pro:boolean;busy:boolean;error:string;onClose:()=>void;onSave:(body:unknown)=>Promise<void>;onDelete:()=>void;onDetails:()=>void}){
