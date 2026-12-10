@@ -15,9 +15,11 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import Field, ValidationError
 from app.core.dependencies import get_db
 from app.core.errors import AppError
-from app.modules.finance.csv_import import Annotation, CsvMapping, normalize_rows, parse_money, prepare_statement
+from app.modules.auth.dependencies import get_current_user
+from app.modules.finance.csv_import import (
+    OWN_TRANSFER, SUMMARY_ROW, Annotation, CsvMapping, currency_hint, normalize_rows, parse_money, prepare_statement,
+)
 from app.modules.finance.pdf_extract import MAX_BYTES, MAX_ENCODED_BYTES, MAX_OPERATIONS
-from app.modules.planning.dependencies import require_planning_user
 from app.modules.planning.schemas import InputModel
 
 router = APIRouter(prefix='/api/v1/finance/pdf-imports', tags=['finance PDF'])
@@ -25,13 +27,21 @@ BATCH_LINES = 100
 BATCH_CHARS = 12_000
 LOOKAHEAD_LINES = 10
 DATE_PREFIX = re.compile(r'^\d{1,4}[./-]\d{1,2}[./-]\d{2,4}\b')
+SIGNED_MONEY = re.compile(r'(?<!\w)(?:[+\-\u2212]\s*\d+(?:[., ]\d+)*|\(\d+(?:[., ]\d+)*\))')
+DECIMAL_MONEY = re.compile(r'\b\d+[.,]\d{2}\b')
+BALANCE_LABEL = re.compile(r'\b(?:saldo|balance|остаток)\s*(?:po operacji\s*)?[:=]?\s*$', re.I)
+EXPLICIT_DIRECTION = {
+    'expense': re.compile(r'\b(?:obciążenie|wydatki|debit|withdrawal|списание)\s*[:=]', re.I),
+    'income': re.compile(r'\b(?:uznanie|wpływ|credit|deposit|зачисление|поступление)\s*[:=]', re.I),
+}
 
 
 class PdfUpload(InputModel):
     data: str = Field(min_length=1, max_length=MAX_ENCODED_BYTES)
-    account: str = Field(min_length=1, max_length=100)
+    account: str = Field(default='', max_length=100)
     currency: str = Field(pattern=r'^[A-Z]{3}$')
     consent: Literal[True]
+    auto_apply: bool = False
 
 
 class PdfBlock(InputModel):
@@ -98,15 +108,17 @@ def generate_pdf_mapping(settings, lines, header=()):
                     'Partition ALL numbered lines into consecutive non-overlapping blocks in original order, with no gaps. '
                     'Use zero-based first_line and last_line inclusive. One operation per block; multi-line descriptions belong together. '
                     'Document header context can describe columns and currency, but is not part of the numbered source lines. '
-                    'Mark headers, footers, totals, opening/closing balances operation=false and explain why in Russian. '
+                    'Mark headers, footers, totals and opening/closing balances operation=false. Group adjacent non-transaction lines and leave explanation empty. '
                     'Never discard an unclear operation: keep operation=true, use empty fields if unreadable, kind=unknown if ambiguous. '
-                    'Copy date, title, amount, currency and reference EXACTLY from that block (whitespace may be collapsed); never invent or translate. '
+                    'Copy date, merchant or useful payment title, amount, currency and reference EXACTLY from the block (whitespace may be collapsed); never invent or translate. '
                     'Prefer full booking date and booked account-currency amount, never balance or original foreign purchase amount. '
                     'Determine income/expense using signs or debit/credit column headings. Never infer direction just from merchant name. '
                     'currency may be empty if only specified in document header; the user supplies account currency. '
                     'reference is optional: use only a stable bank transaction identifier, never IBAN, balance or merchant. '
                     'For excluded blocks use empty field strings, kind=unknown, category=other. '
-                    'Use transfer=true only for likely own-account transfers; refunds are real income operations. '
+                    'Use transfer=true only for explicit own-account transfers; refunds are real income operations. '
+                    'Classify recognizable merchants or payment purposes. Groceries and restaurants are food; trains and fuel transport; '
+                    'rent and utilities home; pharmacy health; cinema leisure; salary income. If unclear use other. '
                     'Do not summarize multiple operations into one. Keep a transaction together across page breaks and close its description before the next transaction. '
                     'The section may end before a transaction ends. Keep such a trailing transaction together and mark it operation=true. '
                     'Include every numbered line, including any trailing continuation.'
@@ -133,6 +145,24 @@ def literal_money(value, source):
     # Do not accept a substring that silently drops a sign, parentheses or cents.
     value = compact(value)
     return bool(value) and re.search(r'(?<![\w+\-\u2212(.,])' + re.escape(value) + r'(?![\w.,])', source) is not None
+
+
+def automatic_amount(block, span):
+    """Require direction evidence next to the amount and avoid importing a running balance."""
+    amount = compact(block.amount)
+    signed = amount.startswith(('+', '-', '\u2212', '('))
+    for line in span:
+        text = compact(line['text'])
+        match = re.search(r'(?<![\w+\-\u2212(.,])' + re.escape(amount) + r'(?![\w.,])', text)
+        if not match or BALANCE_LABEL.search(text[:match.start()]) or (
+                re.fullmatch(r'[+\-\u2212]?\d+', amount) and re.match(r'\s+\d{3}(?:[.,]\d{1,2})?\b', text[match.end():])):
+            continue
+        prefix = text[:match.start()]
+        if EXPLICIT_DIRECTION[block.kind].search(prefix[-32:]):
+            return True
+        if signed and len(SIGNED_MONEY.findall(DATE_PREFIX.sub('', text))) == 1:
+            return True
+    return False
 
 
 def validate_mapping(lines, blocks):
@@ -178,12 +208,13 @@ def map_section(lines, offset, provider):
     return [block.model_copy(update={'first_line': block.first_line + offset, 'last_line': block.last_line + offset}) for block in blocks]
 
 
-def normalize_pdf(lines, blocks, currency, user):
+def normalize_pdf(lines, blocks, currency, user, *, automatic=False):
     validate_mapping(lines, blocks)
     operations = sum(block.operation for block in blocks)
     if operations > MAX_OPERATIONS or operations == 0:
         raise AppError(422, 'invalid_pdf', 'Нужно от 1 до 1500 операций в PDF. Проверьте файл выписки.')
     result, occurrences = [], Counter()
+    account_currency = (currency_hint(document_header(lines)) or currency) if automatic else currency
     for index, block in enumerate(blocks):
         span = lines[block.first_line:block.last_line + 1]
         source = compact(' '.join(line['text'] for line in span))
@@ -191,6 +222,9 @@ def normalize_pdf(lines, blocks, currency, user):
         item = dict(row=index, source=source, pages=pages, warning=block.explanation, selected=False, transaction=None, error=None)
         if not block.operation:
             item['warning'] = 'Не операция: ' + (block.explanation or 'заголовок, остаток или итог')
+            if automatic and any(DATE_PREFIX.match(line['text']) and DECIMAL_MONEY.search(DATE_PREFIX.sub('', line['text']))
+                                 and not SUMMARY_ROW.search(DATE_PREFIX.sub('', line['text'])) for line in span):
+                item['error'] = 'Не удалось распознать операцию.'
             result.append(item)
             continue
         try:
@@ -202,6 +236,8 @@ def normalize_pdf(lines, blocks, currency, user):
                 raise ValueError()
             if block.kind == 'unknown':
                 raise ValueError()
+            if automatic and (not automatic_amount(block, span) or SUMMARY_ROW.match(DATE_PREFIX.sub('', source))):
+                raise ValueError()
             amount = parse_money(block.amount, block.decimal_mark)
             if (block.amount.strip().startswith(('-', '\u2212', '(')) and block.kind != 'expense'
                     or block.amount.strip().startswith('+') and block.kind != 'income'):
@@ -209,12 +245,14 @@ def normalize_pdf(lines, blocks, currency, user):
             order = {'ymd': '%Y-%m-%d', 'dmy': '%d-%m-%Y', 'mdy': '%m-%d-%Y'}[block.date_format]
             day = datetime.strptime(re.sub(r'[./]', '-', block.date.strip()), order).date()
             signed = -abs(amount) if block.kind == 'expense' else abs(amount)
-            code = block.currency or currency
+            code = block.currency or (currency_hint([block.amount]) if automatic else None) or account_currency
             table = [['date', 'title', 'amount', 'currency', 'id'], [str(day), compact(block.title), str(signed), code, block.reference]]
             normalized = normalize_rows(table, CsvMapping(header_row=0, date_column=0, title_column=1, amount_column=2,
                 debit_column=-1, credit_column=-1, currency_column=3, reference_column=4, date_format='ymd', decimal_mark='.',
                 rows=[Annotation(row=1, category=block.category, transfer=block.transfer, skip=False, explanation=block.explanation)]), currency, user)[0]
             item.update({k: v for k, v in normalized.items() if k not in ('row', 'source', 'selected')})
+            if automatic:
+                item['transfer'] = block.transfer and bool(OWN_TRANSFER.search(source))
             if item.get('fingerprint'):
                 # Reuse the CSV canonical identity and occurrence counting across formats.
                 identity = block.reference or json.dumps([str(day), str(signed), code, compact(block.title).casefold()], ensure_ascii=False)
@@ -229,5 +267,5 @@ def normalize_pdf(lines, blocks, currency, user):
 
 @router.post('')
 def prepare(body: PdfUpload, request: Request, idempotency_key: str = Header(min_length=1, max_length=128),
-            user=Depends(require_planning_user), db=Depends(get_db)):
+            user=Depends(get_current_user), db=Depends(get_db)):
     return prepare_statement(body, request, idempotency_key, user, db, source_format='pdf')

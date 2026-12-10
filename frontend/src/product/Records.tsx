@@ -3,7 +3,6 @@ import { BookCover, DiaryComposer, ReadingPanel } from './ReadingJournal';
 import { BudgetOverview } from './BudgetOverview';
 import { openWorkout, useActiveWorkout } from './WorkoutSession';
 import { WorkoutActivity } from './HealthOverview';
-import { useAssistantPreferences } from '../lib/assistantPreferences';
 import { CsvImportDialog } from '../components/CsvImport';
 import { displayWeight, weightLabel } from './weight';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -112,10 +111,7 @@ export function Records({
   if (s.key==='transactions'&&params.get('q')) financeFilter.set('q',params.get('q')!);
   const [importOpen,setImportOpen] = useState(false);
   const [linkError,setLinkError] = useState('');
-  const {preferences} = useAssistantPreferences(user.id, s.key === "transactions");
   const pro = isPro(user);
-  const hasPlanning = pro || user.free_modules.includes('planning');
-  const canImport = hasPlanning && preferences.messages && preferences.modules;
   const saveFilter = (next:URLSearchParams) => navigate(route+(next.size?'?'+next:''));
   const showDetail = (row:Pick<Row, 'id'>) => navigate(route+'/'+row.id+(search?'?'+search:''));
   const closeDetail = () => {
@@ -250,7 +246,7 @@ export function Records({
             saveFilter(next);
           }}>{t("Снять фильтр «")}{params.get('category')}»</button>}
         </div>
-        {importOpen && <CsvImportDialog onClose={() => setImportOpen(false)} modulesAllowed={canImport} missingPlanning={!hasPlanning}/>}
+        {importOpen && <CsvImportDialog onClose={() => setImportOpen(false)} defaultCurrency={currency} onTransactions={navigate}/>}
       </>}
       {linkError && <p className="field-error" role="alert">{linkError}</p>}
       {s.key === "diary" && pro && (

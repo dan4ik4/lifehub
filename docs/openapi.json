@@ -24147,6 +24147,16 @@
               "format": "uuid",
               "title": "Import Id"
             }
+          },
+          {
+            "name": "summary",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Summary"
+            }
           }
         ],
         "responses": {
@@ -32167,15 +32177,15 @@
         "properties": {
           "data": {
             "type": "string",
-            "maxLength": 180000,
+            "maxLength": 682668,
             "minLength": 1,
             "title": "Data"
           },
           "account": {
             "type": "string",
             "maxLength": 100,
-            "minLength": 1,
-            "title": "Account"
+            "title": "Account",
+            "default": ""
           },
           "currency": {
             "type": "string",
@@ -32197,13 +32207,17 @@
             "type": "boolean",
             "const": true,
             "title": "Consent"
+          },
+          "auto_apply": {
+            "type": "boolean",
+            "title": "Auto Apply",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "data",
-          "account",
           "currency",
           "consent"
         ],
@@ -34745,8 +34759,8 @@
           "account": {
             "type": "string",
             "maxLength": 100,
-            "minLength": 1,
-            "title": "Account"
+            "title": "Account",
+            "default": ""
           },
           "currency": {
             "type": "string",
@@ -34757,13 +34771,17 @@
             "type": "boolean",
             "const": true,
             "title": "Consent"
+          },
+          "auto_apply": {
+            "type": "boolean",
+            "title": "Auto Apply",
+            "default": false
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "data",
-          "account",
           "currency",
           "consent"
         ],
