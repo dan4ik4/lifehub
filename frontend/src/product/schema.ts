@@ -18,6 +18,7 @@ export type Field = {
   options?: [string, string][];
   initial?: unknown;
   optional?: boolean;
+  advanced?: boolean;
   min?: number;
   max?: number;
   step?: string;
@@ -33,7 +34,7 @@ export type Section = {
   pro?: boolean;
 };
 const title: Field = { key: "title", label: t("Название") };
-const day: Field = { key: "day", label: t("Дата"), type: "date" };
+const day: Field = { key: "day", label: t("Дата"), type: "date", advanced: true };
 const money: Field = {
   key: "amount",
   label: t("Сумма"),
@@ -200,6 +201,7 @@ export const sections: Record<string, Section[]> = {
           key: "quality",
           label: t("Качество сна"),
           type: "select",
+          advanced: true,
           initial: "3",
           options: [
             ["1", t("1 · Очень плохо")],
@@ -279,6 +281,7 @@ export const sections: Record<string, Section[]> = {
           min: 0,
           step: ".01",
           initial: 0,
+          advanced: i > 0,
         })),
       ],
     },
@@ -324,7 +327,7 @@ export const sections: Record<string, Section[]> = {
         },
         money,
         currency,
-        category,
+        { ...category, advanced: true },
         notes,
       ],
     },
@@ -336,7 +339,7 @@ export const sections: Record<string, Section[]> = {
       pro: true,
       description: t("Установите месячные лимиты по категориям."),
       fields: [
-        { key: "month", label: t("Месяц"), type: "month" },
+        { key: "month", label: t("Месяц"), type: "month", advanced: true },
         category,
         { ...money, label: t("Лимит") },
         currency,
@@ -381,6 +384,7 @@ export const sections: Record<string, Section[]> = {
           label: t("Где хранятся"),
           type: "select",
           initial: "bank",
+          advanced: true,
           options: [
             ["cash", t("Наличные")],
             ["bank", t("Банк")],
@@ -403,7 +407,7 @@ export const sections: Record<string, Section[]> = {
       fields: [
         title,
         { ...money, key: "target", label: t("Нужная сумма") },
-        { ...money, key: "saved", label: t("Уже отложено"), initial: 0, min: 0 },
+        { ...money, key: "saved", label: t("Уже отложено"), initial: 0, min: 0, advanced: true },
         currency,
         { key: "due_date", label: t("Срок"), type: "date" },
       ],
@@ -435,6 +439,7 @@ export const sections: Record<string, Section[]> = {
           label: t("Состояние"),
           type: "select",
           initial: "active",
+          advanced: true,
           options: [
             ["active", t("Активен")],
             ["archived", t("Архив")],
@@ -452,7 +457,7 @@ export const sections: Record<string, Section[]> = {
       description: t("То, что хочется прочитать, и истории, которые уже с вами."),
       fields: [
         title,
-        { key: "author", label: t("Автор"), optional: true },
+        { key: "author", label: t("Автор"), optional: true, advanced: false },
         {
           key: "status",
           label: t("На полке"),
@@ -476,6 +481,7 @@ export const sections: Record<string, Section[]> = {
           key: "current_page",
           label: t("Прочитано страниц"),
           type: "number",
+          advanced: true,
           min: 0,
           initial: 0,
         },

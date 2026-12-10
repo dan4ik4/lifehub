@@ -21,6 +21,8 @@ test('both calendars show on scheduled and unscheduled Pro habits at every viewp
   const editor = page.getByRole('dialog', {name: 'Новая привычка'});
   await editor.getByLabel('Что будете делать?').fill(title);
   const weekdayButtons = editor.getByRole('group', {name: 'Когда повторять'}).getByRole('button');
+  await expect(weekdayButtons.first()).toBeHidden();
+  await editor.locator('.entry-more > summary').click();
   for (let index = 0; index < 7; index++) {
     if (index !== keepWeekday) await weekdayButtons.nth(index).click();
   }

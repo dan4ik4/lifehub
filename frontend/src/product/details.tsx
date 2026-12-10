@@ -7,7 +7,7 @@ import { api, errorMessage } from "../lib/api";
 import { todayKey, shiftDay } from "../lib/dates";
 import type { User, Notify } from "../lib/types";
 import type { Row, Section } from "./schema";
-import { Modal } from "../components/ui";
+import { FormMore, Modal } from "../components/ui";
 import { GoalLinks, MilestoneEditor } from "./Extras";
 import { isPro, text, amount, dateLabel, Progress } from "./recordPresentation";
 import { FinanceAnalysis } from "./FinanceAnalysis";
@@ -157,7 +157,7 @@ export function RecordDetail({
     <Modal
       title={text(item.title) || s.singular}
       onClose={() => !busy && onClose()}
-      className="product-modal hub-detail-modal"
+      className={'product-modal hub-detail-modal'+(s.path.startsWith('/finance/')?' entry-form theme-finance':s.key==='goals'?' entry-form theme-habits':'')}
     >
       <div className="modal-body detail-body">
         {error && (
@@ -343,16 +343,6 @@ export function RecordDetail({
                 }}
               >
                 <label>
-                  {t("Дата")}
-                  <input
-                    type="date"
-                    required
-                    max={day}
-                    value={selected}
-                    onChange={(e) => setSelected(e.target.value)}
-                  />
-                </label>
-                <label>
                   {t("Сумма")}
                   <input
                     type="number"
@@ -367,6 +357,10 @@ export function RecordDetail({
                 <button className="button primary" disabled={busy}>
                   {t("Погасить часть")}
                 </button>
+                <FormMore hint={dateLabel(selected)}>
+                  <label>{t("Дата")}<input type="date" required max={day} value={selected}
+                    onChange={e => setSelected(e.target.value)}/></label>
+                </FormMore>
               </form>
             )}
           </>

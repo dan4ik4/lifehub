@@ -137,6 +137,7 @@ test('shopping checklist and reading bookmark survive reload on a phone', async 
   await openBookmark.click();
   const bookmark = page.getByRole('dialog', { name: 'Закладка' });
   await bookmark.getByLabel('Прочитано страниц').fill('147');
+  await bookmark.locator('.entry-more > summary').click();
   await bookmark.getByLabel('Заметки о книге').fill('Синтетическая заметка для проверки');
   await bookmark.getByRole('button', { name: 'Добавить цитату' }).click();
   await bookmark.getByLabel('Цитата со страницы 147').fill('Начать с одного шага');
@@ -145,6 +146,7 @@ test('shopping checklist and reading bookmark survive reload on a phone', async 
   await page.reload();
   await openBookmark.click();
   await expect(bookmark.getByLabel('Прочитано страниц')).toHaveValue('147');
+  await bookmark.locator('.entry-more > summary').click();
   await expect(bookmark.getByLabel('Заметки о книге')).toHaveValue('Синтетическая заметка для проверки');
   await bookmark.getByRole('button', { name: 'Закрыть окно' }).click();
   await page.locator('.life-book-cover-button').click();

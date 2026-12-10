@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import type {ReactNode} from 'react';
-import {Modal} from '../../components/ui';
+import {FormMore,Modal} from '../../components/ui';
 import {errorMessage} from '../../lib/api';
 import {dateKey,dayLabel,parts,shiftDay,todayKey,zonedISO} from '../../lib/dates';
 import {t} from '../../lib/language';
@@ -16,7 +16,7 @@ type Common={user:User;onClose:()=>void;onSaved:()=>void};
 type Fields={title:string;description?:string;night?:boolean;action?:string;children:ReactNode;onRun:()=>Promise<void>;onClose:()=>void};
 function HealthForm({title,description,night,children,action=t('Сохранить'),onRun,onClose}:Fields) {
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
-  return <Modal title={title} description={description} className={'health-modal'+(night?' health-night':'')} onClose={()=>{if(!busy)onClose();}}>
+  return <Modal title={title} description={description} className={'health-modal entry-form theme-health'+(night?' health-night':'')} onClose={()=>{if(!busy)onClose();}}>
     <form className="health-editor" onSubmit={async event=>{
       event.preventDefault();if(busy)return;
       setBusy(true);setError('');
@@ -53,7 +53,7 @@ export function SleepForm({user,onSaved,onClose,row}:Common&{row?:Sleep}) {
   };
   let duration='—';
   try{const minutes=interval().minutes;duration=t('{0} ч {1} мин',Math.floor(minutes/60),minutes%60);}catch{}
-  return <HealthForm title={row?t('Изменить запись сна'):t('Записать сон')} night description={t('Часовой пояс аккаунта · {0}',zone)}
+  return <HealthForm title={row?t('Изменить запись сна'):t('Записать сон')} night
     onClose={onClose} onRun={async()=>{
       const {start_at,end_at}=interval();
       if(Date.parse(end_at)>Date.now())throw new Error(t('Время пробуждения должно быть в прошлом.'));
@@ -70,10 +70,10 @@ export function SleepForm({user,onSaved,onClose,row}:Common&{row?:Sleep}) {
       <input type="time" required aria-label={t('Время пробуждения')} value={wake} onChange={event=>setWake(event.target.value)}/>
     </div></div>
     <div className="health-callout"><HIcon name="moon"/><span>{t('Продолжительность')}</span><strong>{duration}</strong></div>
-    <fieldset className="health-quality-form"><legend>{t('Как спалось?')}</legend><div>
+    <FormMore><fieldset className="health-quality-form"><legend>{t('Как спалось?')}</legend><div>
       {sleepQuality.map((label,index)=><button type="button" key={label} aria-pressed={quality===index+1} onClick={()=>setQuality(index+1)}>
         <b>{index+1}</b><small>{label}</small></button>)}
-    </div></fieldset>
+    </div></fieldset><p className="health-muted">{t('Часовой пояс аккаунта · {0}',zone)}</p></FormMore>
   </HealthForm>;
 }
 
@@ -100,11 +100,12 @@ export function WeightForm({user,row,prior,goal,onClose,onSaved}:Common&{row?:We
     await saveHealth('/health/weight',{day,kg:storeWeight(kg,user.weight_unit),notes:notes.trim()},row);onSaved();
   }}>
     <div className="health-stepper-box"><WeightStepper value={value} onChange={setValue} unit={unit} label={t('Вес')}/></div>
-    <p className="health-muted">{t('Шаг 0,1 {0} · можно ввести с клавиатуры',unit)}</p>
-    <HealthSegment value={dateMode} onSelect={mode=>{setDateMode(mode);if(mode!=='custom')setDay(mode==='today'?today:yesterday);}}
-      choices={ [['today',t('Сегодня')],['yesterday',t('Вчера')],['custom',t('Дата')]] as const} label={t('Дата измерения')}/>
-    {dateMode==='custom'&&<label className="health-field">{t('Дата измерения')}<input type="date" required max={today} value={day} onChange={e=>setDay(e.target.value)}/></label>}
-    <label className="health-field">{t('Заметка')}<input maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder={t('Например, утром натощак')}/></label>
+    <FormMore hint={day ? dayLabel(day) : undefined}>
+      <HealthSegment value={dateMode} onSelect={mode=>{setDateMode(mode);if(mode!=='custom')setDay(mode==='today'?today:yesterday);}}
+        choices={ [['today',t('Сегодня')],['yesterday',t('Вчера')],['custom',t('Дата')]] as const} label={t('Дата измерения')}/>
+      {dateMode==='custom'&&<label className="health-field">{t('Дата измерения')}<input type="date" required max={today} value={day} onChange={e=>setDay(e.target.value)}/></label>}
+      <label className="health-field">{t('Заметка')}<input maxLength={1000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder={t('Например, утром натощак')}/></label>
+    </FormMore>
     {kg>0&&(prior||goal)&&<div className="health-callout"><HIcon name="trend"/>
       <span>{[prior&&t('{0} {1} к прошлому',signed(kg-displayWeight(prior.kg,user.weight_unit)),unit),
         goal&&t('До цели {0} {1}',formatAmount(Math.abs(displayWeight(goal.kg,user.weight_unit)-kg)),unit)].filter(Boolean).join(' · ')}</span></div>}
@@ -129,8 +130,7 @@ export function FoodForm({user,row,meal,day,onClose,onSaved}:Common&{row?:Food;m
     <HealthSegment choices={healthMeals.map(([key,label])=>[key,label] as const)} value={selected} onSelect={setSelected} label={t('Приём пищи')}/>
     <label className="health-field">{t('Что ели')}<input required maxLength={300} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     {input('calories',true)}
-    <div className="health-macro-fields">{input('protein')}{input('fat')}{input('carbs')}</div>
-    <p className="health-muted">{t('Макросы необязательны')}</p>
+    <FormMore><div className="health-macro-fields">{input('protein')}{input('fat')}{input('carbs')}</div></FormMore>
   </HealthForm>;
 }
 
@@ -138,9 +138,11 @@ export function FoodGoalForm({row,onClose,onSaved}:{row?:FoodGoal;onClose:()=>vo
   const [targets,setTargets]=useState<Macros>(row??zeroMacros);
   return <HealthForm title={t('Ориентиры питания')} description={t('Укажите свои дневные ориентиры. Ноль отключает ориентир.')} onClose={onClose}
     onRun={async()=>{const {calories,protein,fat,carbs}=targets;await saveHealth('/health/nutrition-targets',{calories,protein,fat,carbs},row);onSaved();}}>
-    {(Object.keys(macroNames) as Array<keyof Macros>).map(key=><label key={key} className="health-field">{macroNames[key]}
-      <input type="number" required min={0} max={key==='calories'?100000:10000} value={targets[key]} onChange={e=>setTargets(old=>({...old,[key]:Number(e.target.value)}))}/>
-    </label>)}
+    <label className="health-field">{macroNames.calories}<input type="number" required min={0} max={100000} value={targets.calories}
+      onChange={e=>setTargets(old=>({...old,calories:Number(e.target.value)}))}/></label>
+    <FormMore><div className="health-macro-fields">{(['protein','fat','carbs'] as const).map(key=><label key={key} className="health-field">{macroNames[key]}
+      <input type="number" required min={0} max={10000} value={targets[key]} onChange={e=>setTargets(old=>({...old,[key]:Number(e.target.value)}))}/>
+    </label>)}</div></FormMore>
   </HealthForm>;
 }
 
@@ -173,6 +175,7 @@ export function MedicationForm({row,onClose,onSaved,onDelete}:Common&{row?:Medic
       </span>)}
       <button type="button" className="health-button health-dashed" disabled={times.length>=12} onClick={addTime}><HIcon name="plus" size={14}/>{t('Время')}</button>
     </div></fieldset>
+    <FormMore hint={days.length === 7 ? t('Каждый день') : weekdays.filter((_,index)=>days.includes(index)).join(', ')}>
     <fieldset className="health-inline-field"><legend>{t('Дни')}</legend><div className="health-weekday-fields">
       {weekdays.map((name,i)=><button type="button" key={i} aria-pressed={days.includes(i)} onClick={()=>setDays(old=>old.includes(i)?old.filter(day=>day!==i):[...old,i])}>{name}</button>)}
     </div></fieldset>
@@ -181,6 +184,7 @@ export function MedicationForm({row,onClose,onSaved,onDelete}:Common&{row?:Medic
       <label className="health-field">{t('Запас')}<span className="health-unit-field"><input type="number" min={0} max={100000} value={stock}
         onChange={e=>setStock(e.target.value)}/><small>{t('приёмов')}</small></span></label>
     </div>
+    </FormMore>
     {row&&onDelete&&<button className="health-link health-delete-link" type="button" onClick={onDelete}><HIcon name="trash"/>{t('Удалить')}</button>}
   </HealthForm>;
 }

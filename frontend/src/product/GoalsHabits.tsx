@@ -4,7 +4,7 @@ import {Plus,Check,ChevronLeft,ChevronRight,Link2,MoreHorizontal,Target,ArrowUpR
 import {api,errorMessage} from '../lib/api';
 import {dayDate,dayLabel,todayKey,shiftDay} from '../lib/dates';
 import type {User,Notify} from '../lib/types';
-import {Modal,ConfirmDialog} from '../components/ui';
+import {Modal,ConfirmDialog,FormMore} from '../components/ui';
 import {habitSchedule,dayStats,monthDays} from './habitStats';
 import type {Habit,Checkin} from './habitStats';
 import './goals-habits.css';
@@ -105,7 +105,7 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpen
   {add&&<Modal title={t("Что добавим?")} onClose={()=>setAdd(false)}><div className="gh-add"><button onClick={()=>{setAdd(false);setEditor({kind:'habit'});setError('');}}><Check size={25}/><strong>{t("Привычку")}</strong><span>{t("Небольшое действие, которое повторяется")}</span></button><button onClick={()=>{setAdd(false);setEditor({kind:'goal'});setError('');}}><Target size={25}/><strong>{t("Цель")}</strong><span>{t("Результат, к которому хочется прийти")}</span></button></div></Modal>}
   {editor&&<EditorForm editor={editor} goals={goals} pro={pro} busy={busy} error={error} onClose={()=>!busy&&setEditor(null)} onDetails={()=>{if(editor.kind==='goal'&&editor.item){setDetail(editor.item);setEditor(null);}}} onDelete={()=>{setRemove(editor);setEditor(null);}} onSave={async body=>{const path=editor.kind==='habit'?'/habits':'/goals';if(await act(()=>api(path+(editor.item?'/'+editor.item.id:''),{method:editor.item?'PATCH':'POST',body}),editor.item?t("Изменения сохранены"):t("Добавлено")))setEditor(null);}}/>}
   {detail&&<RecordDetail section={sections.goals_habits.find(s=>s.key==='goals')!} initial={detail as unknown as Row} user={user} notify={notify} onClose={()=>{setDetail(null);refresh();}}/>}
-  {entry&&<Modal title={entry.title} description={t("Результат за {0}", label(day))} onClose={()=>!busy&&setEntry(null)}><form className="gh-form" onSubmit={async e=>{e.preventDefault();if(await mark(entry,Number(value)))setEntry(null);}}><label>{t("Всего за день")}{entry.unit?` (${entry.unit})`:''}<input type="number" min="0" max="9999999999" step="0.0001" required value={value} onChange={e=>setValue(e.target.value)}/></label><p>{t("План —")} {fmt(entry.target)} {entry.unit}{t(". Можно записать часть или поставить 0, чтобы отменить отметку.")}</p>{entry.contributes&&<p className="gh-hint">{t("Разница автоматически обновит вклад в связанную цель.")}</p>}{error&&<p role="alert" className="field-error">{error}</p>}<button className="button primary" disabled={busy}>{busy?<LoaderCircle size={16} className="spinner"/>:<Check size={16}/>}{t("Сохранить")}</button></form></Modal>}
+  {entry&&<Modal title={entry.title} className="entry-form theme-habits" description={t("Результат за {0}", label(day))} onClose={()=>!busy&&setEntry(null)}><form className="gh-form" onSubmit={async e=>{e.preventDefault();if(await mark(entry,Number(value)))setEntry(null);}}><label>{t("Всего за день")}{entry.unit?` (${entry.unit})`:''}<input type="number" min="0" max="9999999999" step="0.0001" required value={value} onChange={e=>setValue(e.target.value)}/></label><p>{t("План —")} {fmt(entry.target)} {entry.unit}{t(". Можно записать часть или поставить 0, чтобы отменить отметку.")}</p>{entry.contributes&&<p className="gh-hint">{t("Разница автоматически обновит вклад в связанную цель.")}</p>}{error&&<p role="alert" className="field-error">{error}</p>}<button className="button primary" disabled={busy}>{busy?<LoaderCircle size={16} className="spinner"/>:<Check size={16}/>}{t("Сохранить")}</button></form></Modal>}
   {remove?.item&&<ConfirmDialog title={t("Удалить {0}?", remove.kind==='habit'?t("привычку"):t("цель"))} description={remove.kind==='habit'?t("Привычка исчезнет из трекера. Её вклад в связанную цель также будет исключён."):t("Цель исчезнет из списка. Связанные привычки сохранятся.")} onClose={()=>setRemove(null)} onConfirm={async()=>{await api(`/${remove.kind==='habit'?'habits':'goals'}/${remove.item!.id}?version=${remove.item!.version}`,{method:'DELETE'});notify(t("Удалено"));refresh();}}/>}
   </>}
   {stats&&<section className="life-habit-statistics" aria-label={t("Ваш месяц")}><div className="gh-stat-body"><label className="gh-month">{t("Месяц")}<input type="month" max={today.slice(0,7)} min={pro?undefined:shiftDay(today,-29).slice(0,7)} value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>{loading?<p role="status">{t("Загружаю статистику…")}</p>:error?<p role="alert">{error}</p>:<><div className="gh-calendar">{weekdays.map(w=><span className="gh-weekday" key={w}>{w}</span>)}{Array.from({length:weekdayIndex(month+'-01')},(_,i)=><span key={'blank'+i}/>)}{days.map(d=>{const s=dayStats(habits,history,d,today,user.timezone),unavailable=!pro&&d<shiftDay(today,-29),p=unavailable?null:s.percent;return <button key={d} disabled={d>today||unavailable} title={p===null?t("Нет запланированных привычек"):t("{0} из {1}", s.done, s.due)} className={`gh-cell ${p===null?'neutral':p===100?'green':p>=60?'yellow':p>=30?'orange':'red'}`} onClick={()=>{setDay(d);onDaySelected();}}><b>{Number(d.slice(-2))}</b><span>{p===null?'—':`${p}%`}</span></button>;})}</div><div className="gh-legend"><span>{t("Меньше")}</span><i className="red"/><i className="orange"/><i className="yellow"/><i className="green"/><span>{t("Всё выполнено")}</span></div><h3>{t("По дням")}</h3><svg className="gh-chart" viewBox="0 0 620 110" role="img" aria-label={t("График процента выполнения привычек за месяц")}>{days.map((d,i)=>{const s=dayStats(habits,history,d,today,user.timezone),p=!pro&&d<shiftDay(today,-29)?null:s.percent;return p===null?null:<rect key={d} x={i*20+3} y={100-p*.85} width="12" height={Math.max(2,p*.85)} rx="4" fill="currentColor"><title>{label(d)}: {p}%</title></rect>;})}</svg><h3>{t("По привычкам")}</h3>{active.map(({habit:h,scheduled})=>{const scheduledDays=days.filter(d=>scheduled(d,today)&&(!firstHistoryDay||d>=firstHistoryDay)),done=scheduledDays.filter(d=>getValue(h,d)>=Number(h.target)).length,p=scheduledDays.length?Math.round(100*done/scheduledDays.length):0;return <div className="gh-stat-row" key={h.id}><div><strong>{h.title}</strong><span>{done} {t("из")} {scheduledDays.length} · {p}%</span></div><div className="gh-track"><i style={{width:`${p}%`}}/></div></div>;})}<p className="gh-footnote">{t("Будущие дни и дни без плана не снижают результат. Расчёт по текущему расписанию активных привычек.")}{!pro?t(" В Free доступна история последних 30 дней."):''}</p></>}</div></section>}
@@ -114,9 +114,84 @@ export function GoalsHabits({user,notify,view,create,preset,onDaySelected,onOpen
 function EditorForm({editor,goals,pro,busy,error,onClose,onSave,onDelete,onDetails}:{editor:Editor;goals:Goal[];pro:boolean;busy:boolean;error:string;onClose:()=>void;onSave:(body:unknown)=>Promise<void>;onDelete:()=>void;onDetails:()=>void}){
  const h=editor.kind==='habit'?editor.item:undefined,g=editor.kind==='goal'?editor.item:undefined;
  const [title,setTitle]=useState(editor.item?.title||editor.preset||''),[kind,setKind]=useState(h?.kind||'boolean'),[target,setTarget]=useState(String(h?.target||g?.target_value||'')),[unit,setUnit]=useState(h?.unit||g?.unit||''),[days,setDays]=useState(h?.weekdays ?? (editor.kind === 'habit' ? editor.weekdays : undefined) ?? [0,1,2,3,4,5,6]),[goal,setGoal]=useState(h?.goal_id||(editor.kind==='habit'?editor.goal:'')||''),[contributes,setContributes]=useState(h?.contributes||false),[numeric,setNumeric]=useState(!!g?.target_value),[current,setCurrent]=useState(g?.current_value||'0'),[description,setDescription]=useState(g?.description||''),[due,setDue]=useState(g?.due_date||''),[progress,setProgress]=useState(g?.progress||0),[status,setStatus]=useState(g?.status||'active'),[archived,setArchived]=useState(h?.archived||false),[reminder,setReminder]=useState(h?.reminder_time||'');
- const selected=goals.find(g=>g.id===goal),canContribute=kind!=='boolean'&&!!selected?.target_value&&unit===selected.unit;
- return <Modal title={editor.item?(editor.kind==='habit'?t("Ваша привычка"):t("Ваша цель")):(editor.kind==='habit'?t("Новая привычка"):t("Новая цель"))} onClose={onClose}><form className="gh-form" onSubmit={e=>{e.preventDefault();void onSave(editor.kind==='habit'?{title,kind,target:kind==='boolean'?1:Number(target),unit,weekdays:days,goal_id:goal||null,contributes:contributes&&canContribute,archived,reminder_time:reminder||null,...(h?{version:h.version}:{})}:{title,description,due_date:due||null,status,progress,target_value:numeric?Number(target):null,current_value:numeric?Number(current):0,unit:numeric?unit:'',...(g?{version:g.version}:{})});}}>
- <label>{editor.kind==='habit'?t("Что будете делать?"):t("Чего хотите достичь?")}<input required maxLength={300} placeholder={editor.kind==='habit'?t("Например, читать перед сном"):t("Например, накопить на поездку")} value={title} onChange={e=>setTitle(e.target.value)}/></label>
- {editor.kind==='habit'?<><label>{t("Как отмечать")}<select value={kind} onChange={e=>setKind(e.target.value)}><option value="boolean">{t("Галочкой — сделано")}</option><option value="count">{t("Количество — сумма, страницы, шаги")}</option><option value="duration">{t("Время — минуты, часы")}</option></select></label>{kind!=='boolean'&&<div className="gh-fields"><label>{t("План на день")}<input required type="number" min="0.0001" max="9999999999" step="0.0001" value={target} onChange={e=>setTarget(e.target.value)}/></label><label>{t("Единица")}<input required maxLength={40} placeholder={kind==='duration'?t("мин"):'zł'} value={unit} onChange={e=>setUnit(e.target.value)}/></label></div>}<fieldset><legend>{t("Когда повторять")}</legend><div className="gh-days">{weekdays.map((w,i)=><button type="button" aria-pressed={days.includes(i)} key={w} onClick={()=>setDays(days.includes(i)?days.filter(n=>n!==i):[...days,i].sort())}>{w}</button>)}</div>{!days.length&&<small>{t("Выберите хотя бы один день.")}</small>}</fieldset><div className="gh-link-box"><Link2 size={20}/><div><strong>{t("Маленький шаг к большой цели")}</strong><p>{t("Свяжите привычку, чтобы видеть, ради чего вы её выполняете.")}</p><label>{t("Помогает цели")}<select disabled={!pro} value={goal} onChange={e=>{setGoal(e.target.value);setContributes(false);}}><option value="">{t("Без связи")}</option>{goals.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}</select></label>{!pro&&<small>{t("Связь с целью доступна в Pro.")}</small>}{goal&&(canContribute?<label className="gh-checkbox"><input type="checkbox" checked={contributes} onChange={e=>setContributes(e.target.checked)}/>{t("Учитывать отмеченное количество в прогрессе цели")}</label>:<p>{t("Связь показывает смысл привычки. Для автоматического вклада выберите количество и ту же единицу, что у цели")}{selected?.unit?`: ${selected.unit}`:'.'}</p>)}{contributes&&canContribute&&<small>{t("Учитываются все сохранённые отметки этой привычки. Исправление отметки пересчитает вклад. При удалении или отключении связи вклад исключается.")}</small>}</div></div><details><summary>{t("Дополнительно")}</summary><label>{t("Напомнить в")}<input type="time" value={reminder} onChange={e=>setReminder(e.target.value)}/></label>{h&&<label className="gh-checkbox"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/>{t("Приостановить привычку")}</label>}</details></>:<><label>{t("Как измерять результат")}<select value={numeric?'number':'simple'} onChange={e=>setNumeric(e.target.value==='number')}><option value="simple">{t("Простая цель — отмечу прогресс сам")}</option><option value="number">{t("Сумма или количество")}</option></select></label>{numeric?<><div className="gh-fields"><label>{t("Хочу достичь")}<input required type="number" min="0.0001" max="9999999999" step="0.0001" value={target} onChange={e=>setTarget(e.target.value)}/></label><label>{t("Единица")}<input required maxLength={40} placeholder={t("zł, км, страниц")} value={unit} onChange={e=>setUnit(e.target.value)}/></label></div><label>{t("Уже есть — без вклада привычек")}<input required type="number" min="0" max="9999999999" step="0.0001" value={current} onChange={e=>setCurrent(e.target.value)}/></label>{g&&Number(g.linked_value)>0&&<p className="gh-hint">{t("Ещё")} {fmt(g.linked_value)} {g.unit} {t("добавляют привычки. Их вклад считается отдельно.")}</p>}</>:g&&<label>{t("Пройдено:")} {progress}%<input type="range" min="0" max="100" step="5" value={progress} onChange={e=>setProgress(Number(e.target.value))}/></label>}<label>{t("Что будет считаться успехом")} <small>{t("необязательно")}</small><textarea rows={2} maxLength={20000} value={description} onChange={e=>setDescription(e.target.value)}/></label><label>{t("Срок")} <small>{t("необязательно")}</small><input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label><p className="gh-hint"><Link2 size={17}/>{t("После сохранения добавьте привычку прямо из карточки цели — она будет видна рядом с прогрессом.")}</p>{g&&pro&&<details><summary>{t("Этапы и связанные задачи")}</summary><button type="button" className="text-button" onClick={onDetails}>{t("Открыть этапы и связи")}</button></details>}{g&&<label>{t("Состояние")}<select value={status} onChange={e=>setStatus(e.target.value)}><option value="active">{t("Двигаюсь к цели")}</option><option value="completed">{t("Цель достигнута")}</option><option value="cancelled">{t("Отложить")}</option></select></label>}</>}
- {error&&<p role="alert" className="field-error">{error}</p>}<div className="gh-form-footer">{editor.item&&<button type="button" className="text-button" disabled={busy} onClick={onDelete}>{t("Удалить")}</button>}<button className="button primary" disabled={busy||(editor.kind==='habit'&&!days.length)}>{busy?<LoaderCircle className="spinner" size={16}/>:<Check size={16}/>}{t("Сохранить")}</button></div></form></Modal>;
+ const isHabit=editor.kind==='habit';
+ const selected=goals.find(g=>g.id===goal);
+ const canContribute=kind!=='boolean'&&!!selected?.target_value&&unit===selected.unit;
+ const scheduleHint=days.length===7?t("Каждый день"):days.map(day=>weekdays[day]).join(', ')||t("Выберите хотя бы один день.");
+ const dialogTitle=editor.item?(isHabit?t("Ваша привычка"):t("Ваша цель")):(isHabit?t("Новая привычка"):t("Новая цель"));
+ return <Modal title={dialogTitle} onClose={onClose} className="entry-form theme-habits">
+   <form className="gh-form modal-body" onSubmit={e=>{
+     e.preventDefault();
+     if (busy) return;
+     void onSave(isHabit?{
+       title,kind,target:kind==='boolean'?1:Number(target),unit,weekdays:days,goal_id:goal||null,
+       contributes:contributes&&canContribute,archived,reminder_time:reminder||null,...(h?{version:h.version}:{})
+     }:{title,description,due_date:due||null,status,progress,target_value:numeric?Number(target):null,
+       current_value:numeric?Number(current):0,unit:numeric?unit:'',...(g?{version:g.version}:{})});
+   }}>
+     <label>{isHabit?t("Что будете делать?"):t("Чего хотите достичь?")}
+       <input required maxLength={300} placeholder={isHabit?t("Например, читать перед сном"):t("Например, накопить на поездку")}
+         value={title} onChange={e=>setTitle(e.target.value)}/>
+     </label>
+     <FormMore hint={isHabit?scheduleHint:undefined}>
+       {isHabit?<><label>{t("Как отмечать")}
+         <select value={kind} onChange={e=>setKind(e.target.value)}>
+           <option value="boolean">{t("Галочкой — сделано")}</option>
+           <option value="count">{t("Количество — сумма, страницы, шаги")}</option>
+           <option value="duration">{t("Время — минуты, часы")}</option>
+         </select>
+       </label>
+       {kind!=='boolean'&&<div className="gh-fields">
+         <label>{t("План на день")}<input required type="number" min="0.0001" max="9999999999" step="0.0001" value={target} onChange={e=>setTarget(e.target.value)}/></label>
+         <label>{t("Единица")}<input required maxLength={40} placeholder={kind==='duration'?t("мин"):'zł'} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
+       </div>}
+       <fieldset><legend>{t("Когда повторять")}</legend>
+         <div className="gh-days">{weekdays.map((w,i)=><button type="button" aria-pressed={days.includes(i)} key={w}
+           onClick={()=>setDays(days.includes(i)?days.filter(n=>n!==i):[...days,i].sort())}>{w}</button>)}</div>
+         {!days.length&&<small>{t("Выберите хотя бы один день.")}</small>}
+       </fieldset>
+       <label>{t("Напомнить в")}<input type="time" value={reminder} onChange={e=>setReminder(e.target.value)}/></label>
+       <div className="gh-link-box"><Link2 size={20}/><div>
+         <label>{t("Помогает цели")}
+           <select disabled={!pro} value={goal} onChange={e=>{setGoal(e.target.value);setContributes(false);}}>
+             <option value="">{t("Без связи")}</option>
+             {goals.map(g=><option value={g.id} key={g.id}>{g.title}</option>)}
+           </select>
+         </label>
+         {!pro&&<small>{t("Связь с целью доступна в Pro.")}</small>}
+         {goal&&(canContribute?
+           <label className="gh-checkbox"><input type="checkbox" checked={contributes} onChange={e=>setContributes(e.target.checked)}/>{t("Учитывать отмеченное количество в прогрессе цели")}</label>
+           :<p>{t("Связь показывает смысл привычки. Для автоматического вклада выберите количество и ту же единицу, что у цели")}{selected?.unit?`: ${selected.unit}`:'.'}</p>)}
+         {contributes&&canContribute&&<small>{t("Учитываются все сохранённые отметки этой привычки. Исправление отметки пересчитает вклад. При удалении или отключении связи вклад исключается.")}</small>}
+       </div></div>
+       {h&&<label className="gh-checkbox"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/>{t("Приостановить привычку")}</label>}
+       </>:<>
+       <label>{t("Как измерять результат")}
+         <select value={numeric?'number':'simple'} onChange={e=>setNumeric(e.target.value==='number')}>
+           <option value="simple">{t("Простая цель — отмечу прогресс сам")}</option>
+           <option value="number">{t("Сумма или количество")}</option>
+         </select>
+       </label>
+       {numeric?<div className="gh-fields">
+         <label>{t("Хочу достичь")}<input required type="number" min="0.0001" max="9999999999" step="0.0001" value={target} onChange={e=>setTarget(e.target.value)}/></label>
+         <label>{t("Единица")}<input required maxLength={40} placeholder={t("zł, км, страниц")} value={unit} onChange={e=>setUnit(e.target.value)}/></label>
+         <label>{t("Уже есть — без вклада привычек")}<input required type="number" min="0" max="9999999999" step="0.0001" value={current} onChange={e=>setCurrent(e.target.value)}/></label>
+         {g&&Number(g.linked_value)>0&&<small>{t("Ещё")} {fmt(g.linked_value)} {g.unit} {t("добавляют привычки. Вклад учитывается отдельно.")}</small>}
+       </div>:g&&<label>{t("Пройдено:")} {progress}%<input type="range" min="0" max="100" value={progress} onChange={e=>setProgress(Number(e.target.value))}/></label>}
+       <label>{t("Что будет считаться успехом")}<textarea rows={2} maxLength={20000} value={description} onChange={e=>setDescription(e.target.value)}/></label>
+       <label>{t("Срок")}<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label>
+       {g&&pro&&<button type="button" className="text-button" onClick={onDetails}>{t("Открыть этапы и связи")}</button>}
+       {g&&<label>{t("Состояние")}<select value={status} onChange={e=>setStatus(e.target.value)}>
+         <option value="active">{t("Двигаюсь к цели")}</option><option value="completed">{t("Цель достигнута")}</option>
+         <option value="cancelled">{t("Отложить")}</option>
+       </select></label>}
+       </>}
+     </FormMore>
+     {error&&<p role="alert" className="field-error">{error}</p>}
+     <div className="gh-form-footer">
+       {editor.item&&<button type="button" className="text-button" disabled={busy} onClick={onDelete}>{t("Удалить")}</button>}
+       <button className="button primary" disabled={busy||(isHabit&&!days.length)}>{busy?<LoaderCircle className="spinner" size={16}/>:<Check size={16}/>}{t("Сохранить")}</button>
+     </div>
+   </form>
+ </Modal>;
 }

@@ -31,9 +31,13 @@ test('finance overview keeps every card visible and fills it from real transacti
   await page.keyboard.press('f');
   const editor = page.getByRole('dialog', {name: 'Добавить · операция'});
   await editor.getByLabel('Название', {exact: true}).fill('Покупка для проверки дашборда');
-  await editor.getByLabel('Дата', {exact: true}).fill('2001-02-02');
   await editor.getByLabel('Сумма', {exact: true}).fill('125.50');
+  await expect(editor.getByLabel('Дата', {exact: true})).toBeHidden();
+  const extra = editor.locator('.entry-more > summary');
+  await extra.click();
+  await editor.getByLabel('Дата', {exact: true}).fill('2001-02-02');
   await editor.getByLabel('Категория', {exact: true}).fill('food');
+  await extra.click();
   await editor.getByRole('button', {name: 'Сохранить', exact: true}).click();
   const transaction = dashboard.getByRole('button', {name: /Покупка для проверки дашборда/});
   await expect(transaction).toBeVisible();

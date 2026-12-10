@@ -4,10 +4,10 @@ import { displayWeight, storeWeight, weightLabel } from './weight';
 import { useState } from 'react';
 import { LoaderCircle, Trash2 } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
-import { todayKey } from '../lib/dates';
+import { dayLabel, todayKey } from '../lib/dates';
 import type { User } from '../lib/types';
-import { Modal } from '../components/ui';
-import { bodyFor } from './schema';
+import { FormMore, Modal } from '../components/ui';
+import { bodyFor, sections } from './schema';
 import type { Field, Section } from './schema';
 import { isPro, text } from './recordPresentation';
 
@@ -85,18 +85,22 @@ export function RecordEditor({
     if (busy) return;
     if (s.key !== "diary" || !changed || window.confirm(t("Закрыть запись без сохранения?"))) onClose();
   };
-  const renderField = (f: (typeof fields)[number]) => (
-    <FieldControl key={f.key} field={f} value={values[f.key]} onChange={(v) => {
+  const renderField = (f: Field) => (
+    <FieldControl key={f.key} field={f} value={values[f.key]} wide={f.key === 'title' || (s.key === 'transactions' && f.key === 'kind')} onChange={(v) => {
       setChanged(true);
       setValues((old) => ({ ...old, [f.key]: v }));
     }}/>
   );
-  const notes = fields.find(field => field.key === "notes" && field.optional);
+  const isAdvanced = (field: Field) => field.advanced ?? field.optional ?? false;
+  const advanced = fields.filter(isAdvanced);
+  const theme = sections.finance.includes(s) ? 'theme-finance' : sections.health.includes(s) ? 'theme-health' : sections.books.includes(s) ? 'theme-books' : '';
+  const hint = values.day && advanced.some(field => field.key === 'day') ? dayLabel(text(values.day))
+    : s.key === 'budgets' && values.month ? dayLabel(`${values.month}-01`, {month: 'long', year: 'numeric'}) : undefined;
   return (
     <Modal
       title={`${initial.id ? t("Изменить") : t("Добавить")} · ${s.singular.toLowerCase()}`}
       onClose={close}
-      className={`product-modal hub-record-editor${s.key === "diary" ? " diary-editor" : ""}`}
+      className={`product-modal hub-record-editor entry-form ${theme}${s.key === "diary" ? " diary-editor" : ""}`}
     >
       <form
         onSubmit={async (e) => {
@@ -125,11 +129,10 @@ export function RecordEditor({
         }}
       >
         <div className="modal-body product-form">
-          {fields.filter(f => f !== notes).map(renderField)}
-          {notes && <details className="hub-disclosure" open={Boolean(initial.notes)}>
-            <summary>{notes.label}</summary>
-            <div>{renderField(notes)}</div>
-          </details>}
+          {fields.filter(f => !isAdvanced(f)).map(renderField)}
+          {!!advanced.length && <FormMore hint={hint}>
+            <div className="product-form">{advanced.map(renderField)}</div>
+          </FormMore>}
           {matchingBook && <div className="product-field full" role="status">
             <p>{t("Книга с таким названием и автором уже есть на полке.")}</p>
             {onOpenExistingBook && <button className="button secondary" type="button" disabled={busy}
@@ -162,10 +165,12 @@ function FieldControl({
   field: f,
   value,
   onChange,
+  wide,
 }: {
   field: Field;
   value: unknown;
   onChange: (v: unknown) => void;
+  wide: boolean;
 }) {
   const id = "field-" + f.key;
   if (f.type === "exercises") {
@@ -188,7 +193,7 @@ function FieldControl({
         </small>
         {items.map((item, i) => (
           <div key={i}>
-            <label>
+            <label className="entry-exercise-name">
               {t("Упражнение")} {i + 1}
               <input
                 list="exercise-catalog"
@@ -204,7 +209,8 @@ function FieldControl({
                 }
               />
             </label>
-            {(["sets", "reps", "kg"] as const).map((key, n) => (
+            <FormMore className="entry-exercise-options" hint={`${item.sets ?? '—'} × ${item.reps ?? '—'}`}>
+              <div className="form-grid">{(["sets", "reps", "kg"] as const).map((key, n) => (
               <label key={key}>
                 {[t("Подходы"), t("Повторы"), t("Вес, кг")][n]}
                 <input
@@ -231,7 +237,8 @@ function FieldControl({
                   }
                 />
               </label>
-            ))}
+              ))}</div>
+            </FormMore>
             <button
               className="icon-button"
               type="button"
@@ -326,7 +333,7 @@ function FieldControl({
       </fieldset>
     );
   return (
-    <div className={`product-field ${f.type === "textarea" ? "full" : ""}`}>
+    <div className={`product-field ${wide || f.type === "textarea" ? "full" : ""}`}>
       <label htmlFor={id}>
         {f.label}
         {f.optional && <span> {t("· необязательно")}</span>}
@@ -347,6 +354,7 @@ function FieldControl({
           value={text(value)}
           onChange={(e) => onChange(e.target.value)}
         >
+          {f.key === 'currency' && value && !f.options?.some(([key]) => key === value) ? <option value={text(value)}>{text(value)}</option> : null}
           {f.options?.map(([key, label]) => (
             <option value={key} key={key}>
               {label}

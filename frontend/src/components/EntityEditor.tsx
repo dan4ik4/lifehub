@@ -1,12 +1,12 @@
 import { t } from '../lib/language';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Bell, CalendarDays, CheckSquare, ChevronDown, Clock3, Crown, LoaderCircle, Repeat2 } from 'lucide-react';
+import { Bell, CalendarDays, Clock3, Crown, LoaderCircle, Repeat2 } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
-import { dateKey, parts, shiftDay, zonedISO } from '../lib/dates';
+import { dateKey, dayLabel, parts, shiftDay, zonedISO } from '../lib/dates';
 import { recurrenceLabel } from '../lib/recurrenceLabel';
 import type { CalendarEvent, Priority, Task } from '../lib/types';
-import { Modal } from './ui';
+import { FormMore, Modal } from './ui';
 
 const recurrenceOptions = [
   ['', t("Не повторять")], ['FREQ=DAILY', t("Каждый день")], ['FREQ=WEEKLY', t("Каждую неделю")],
@@ -109,7 +109,7 @@ export function EntityEditor({ kind, item, day, initialTime, initialEndTime, tim
   const [startDate, setStartDate] = useState(initial.startDate), [startTime, setStartTime] = useState(initial.startTime);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const busyRef = useRef(false);
-  const [advanced, setAdvanced] = useState(Boolean(item?.recurrence || task?.start_at));
+  const more = useRef<HTMLDetailsElement>(null);
   const readOnly = !isTask && Boolean((item as CalendarEvent | undefined)?.external_read_only);
   const premiumBlocked = !pro && Boolean(rrule || isTask && priority !== 'none');
 
@@ -121,6 +121,7 @@ export function EntityEditor({ kind, item, day, initialTime, initialEndTime, tim
     try {
       body = entityPayload(kind, item, { title, notes, date, time, endDate, endTime, hasDate, allDay, priority, rrule, reminder, hasStart, startDate, startTime }, timezone, pro);
     } catch (cause) {
+      if (more.current) more.current.open = true;
       setError(cause instanceof Error ? cause.message : t("Проверьте заполненные поля."));
       return;
     }
@@ -130,24 +131,32 @@ export function EntityEditor({ kind, item, day, initialTime, initialEndTime, tim
       onSaved(); onClose();
     } catch (e) { setError(errorMessage(e)); } finally { busyRef.current = false; setBusy(false); }
   }
-  return <Modal title={readOnly ? t("Просмотр события") : item ? isTask ? t("Редактировать задачу") : t("Редактировать событие") : isTask ? t("Новая задача") : t("Новое событие")} description={item?.recurrence ? t("Изменения будут применены ко всей серии.") : t("Освободите голову — сохраните важное здесь.")} onClose={() => !busy && onClose()} className="entity-modal">
-    <form onSubmit={save} aria-busy={busy}><div className="modal-body editor-body" inert={busy}><div className={`entity-type ${isTask ? '' : 'event-type'}`}>{isTask ? <CheckSquare size={15} /> : <CalendarDays size={15} />}{isTask ? t("Задача") : t("Событие")}<span>{t("Планирование")}</span></div>
+  const scheduleFields = <>
+    {(hasDate || !isTask) && <>
+      <div className="form-grid"><label className="field">{isTask ? t("Дата") : t("Начало")}<input className="input" type="date" required value={date} disabled={readOnly}
+        onChange={e => {setDate(e.target.value); if (!item && endDate < e.target.value) setEndDate(e.target.value);}} /></label>
+        {!allDay && <label className="field">{isTask ? t("Время дедлайна") : t("Время начала")}<input className="input" type="time" required value={time} disabled={readOnly} onChange={e => setTime(e.target.value)} /></label>}
+      </div>
+      {!isTask && <div className="form-grid"><label className="field">{t("Окончание")}<input className="input" type="date" required min={date} value={endDate} disabled={readOnly} onChange={e => setEndDate(e.target.value)} /></label>
+        {!allDay && <label className="field">{t("Время окончания")}<input className="input" type="time" required value={endTime} disabled={readOnly} onChange={e => setEndTime(e.target.value)} /></label>}
+      </div>}
+    </>}
+    {(hasDate || hasStart || !isTask) && <label className="switch-row"><span><Clock3 size={17} />{t("Весь день")}</span><input type="checkbox" role="switch" checked={allDay} disabled={readOnly} onChange={e => setAllDay(e.target.checked)} /></label>}
+  </>;
+  return <Modal title={readOnly ? t("Просмотр события") : item ? isTask ? t("Редактировать задачу") : t("Редактировать событие") : isTask ? t("Новая задача") : t("Новое событие")} description={item?.recurrence ? t("Изменения будут применены ко всей серии.") : undefined} onClose={() => !busy && onClose()} className="entity-modal entry-form theme-plans">
+    <form onSubmit={save} aria-busy={busy}><div className="modal-body editor-body" inert={busy}>
       <label className="field">{t("Название")}<input className="input title-input" autoFocus required maxLength={300} value={title} onChange={e => setTitle(e.target.value)} disabled={readOnly} placeholder={isTask ? t("Что хотите сделать?") : t("Что запланировано?")} /></label>
-      <label className="field">{t("Заметка")} <span className="optional">{t("необязательно")}</span><textarea className="input" rows={3} maxLength={20000} value={notes} onChange={e => setNotes(e.target.value)} disabled={readOnly} placeholder={t("Детали, ссылки или пара мыслей…")} /></label>
-      {isTask && <label className="switch-row"><span><CalendarDays size={17} />{t("Добавить дедлайн")}</span><input type="checkbox" role="switch" checked={hasDate} onChange={e => setHasDate(e.target.checked)} /></label>}
-      {(hasDate || !isTask) && <><div className="form-grid"><label className="field">{isTask ? t("Дата") : t("Начало")}<input className="input" type="date" required value={date} disabled={readOnly} onChange={e => { setDate(e.target.value); if (!item && endDate < e.target.value) setEndDate(e.target.value); }} /></label>{!allDay && <label className="field">{isTask ? t("Время дедлайна") : t("Время начала")}<input className="input" type="time" required value={time} disabled={readOnly} onChange={e => setTime(e.target.value)} /></label>}</div>
-        {!isTask && <div className="form-grid"><label className="field">{t("Окончание")}<input className="input" type="date" required min={date} value={endDate} disabled={readOnly} onChange={e => setEndDate(e.target.value)} /></label>{!allDay && <label className="field">{t("Время окончания")}<input className="input" type="time" required value={endTime} disabled={readOnly} onChange={e => setEndTime(e.target.value)} /></label>}</div>}
-        </>}
-      {(hasDate || hasStart || !isTask) && <label className="switch-row"><span><Clock3 size={17} />{t("Весь день")}</span><input type="checkbox" role="switch" checked={allDay} disabled={readOnly} onChange={e => setAllDay(e.target.checked)} /></label>}
-      <button type="button" className="editor-expand" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}><span>{t("Дополнительные настройки")}</span><ChevronDown size={17} className={advanced ? 'rotate' : ''} /></button>
-      {advanced && <div className="advanced-fields">
+      {!isTask && scheduleFields}
+      <FormMore detailsRef={more} hint={isTask && hasDate && date ? dayLabel(date) + (allDay || !time ? '' : ` · ${time}`) : undefined}>
+        {isTask && <><label className="switch-row"><span><CalendarDays size={17} />{t("Добавить дедлайн")}</span><input type="checkbox" role="switch" checked={hasDate} onChange={e => setHasDate(e.target.checked)} /></label>{scheduleFields}</>}
+        <label className="field">{t("Заметка")}<textarea className="input" rows={3} maxLength={20000} value={notes} onChange={e => setNotes(e.target.value)} disabled={readOnly} placeholder={t("Детали, ссылки или пара мыслей…")} /></label>
         {isTask && <label className="field">{t("Приоритет")} {!pro && <span className="pro-label"><Crown size={12} />Pro</span>}<select className="input" value={priority} onChange={e => setPriority(e.target.value as Priority)} disabled={!pro && priority === 'none'}><option value="none">{t("Без приоритета")}</option><option value="low" disabled={!pro}>{t("Низкий")}</option><option value="medium" disabled={!pro}>{t("Средний")}</option><option value="high" disabled={!pro}>{t("Высокий")}</option></select></label>}
         <label className="field"><span className="inline-icon"><Repeat2 size={15} />{t("Повторение")} {!pro && <span className="pro-label"><Crown size={12} />Pro</span>}</span><select className="input" disabled={!pro && !rrule || readOnly} value={rrule} onChange={e => setRrule(e.target.value)}>{recurrenceOptions.map(([value, label]) => <option key={value} value={value} disabled={Boolean(value) && !pro}>{label}</option>)}{rrule && !recurrenceOptions.some(([r]) => r === rrule) && <option value={rrule} disabled={!pro}>{recurrenceLabel(rrule, zone)}</option>}</select></label>
         {!pro && <button type="button" className="text-button" onClick={onUpgrade}>{t("Посмотреть возможности Pro")} <Crown size={13} /></button>}
         {isTask && <><label className="switch-row"><span>{t("Запланировать начало")}</span><input type="checkbox" role="switch" checked={hasStart} onChange={e => setHasStart(e.target.checked)} /></label>{hasStart && <div className="form-grid"><label className="field">{t("Дата начала")}<input className="input" type="date" value={startDate} required onChange={e => setStartDate(e.target.value)} /></label>{!allDay && <label className="field">{t("Время начала")}<input className="input" type="time" value={startTime} required onChange={e => setStartTime(e.target.value)} /></label>}</div>}</>}
         <label className="field"><span className="inline-icon"><Bell size={15} />{t("Напоминание на почту")}</span><select className="input" disabled={readOnly} value={reminder} onChange={e => setReminder(e.target.value)}>{item && <option value="keep">{t("Оставить текущие напоминания")}</option>}<option value="none">{t("Без напоминания")}</option><option value="0">{t("В момент начала / дедлайна")}</option><option value="5">{t("За 5 минут")}</option><option value="15">{t("За 15 минут")}</option><option value="30">{t("За 30 минут")}</option><option value="60">{t("За час")}</option><option value="1440">{t("За день")}</option></select></label>
-      </div>}
-      <p className="timezone-note"><Clock3 size={12} />{t("Часовой пояс:")} {zone.replaceAll('_', ' ')}</p>
+        <p className="timezone-note"><Clock3 size={12} />{t("Часовой пояс:")} {zone.replaceAll('_', ' ')}</p>
+      </FormMore>
       {premiumBlocked && !readOnly && <div className="notice"><p>{t("Для редактирования на Free отключите повторение и приоритет. С Pro их можно сохранить.")}</p><button type="button" className="button secondary small" onClick={() => { setRrule(''); setPriority('none'); setError(''); }}>{t("Убрать функции Pro")}</button><button type="button" className="text-button" onClick={onUpgrade}>{t("Посмотреть Pro")} <Crown size={13} /></button></div>}
       {readOnly && <p className="notice">{t("Это событие доступно только для чтения. Измените его в исходном календаре.")}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}

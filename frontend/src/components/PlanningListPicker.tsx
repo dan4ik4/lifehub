@@ -197,7 +197,7 @@ export function ListNameDialog({title,value,onClose,onSave}:{
   const [name,setName]=useState(value);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  return <Modal title={title} onClose={()=>{if(!busy)onClose();}} className="compact-modal">
+  return <Modal title={title} onClose={()=>{if(!busy)onClose();}} className="compact-modal entry-form entry-shopping">
     <form onSubmit={async event=>{
       event.preventDefault();
       if(busy||!name.trim())return;

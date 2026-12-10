@@ -5,7 +5,7 @@ import {api,errorMessage} from '../lib/api';
 import {todayKey} from '../lib/dates';
 import type {Notify,User} from '../lib/types';
 import {refreshWorkspace} from '../lib/workspace';
-import {ConfirmDialog,Modal} from '../components/ui';
+import {ConfirmDialog,FormMore,Modal} from '../components/ui';
 import type {Row} from './schema';
 
 type Exercise={name:string;sets:number;reps:number;kg:number|null};
@@ -121,11 +121,13 @@ export function WorkoutSession({user,notify}:{user:User;notify:Notify}){
     finally{setBusy(false);}
   }
   if(!open)return null;
-  return <><Modal title={session?t("Идёт тренировка"):t("Начать тренировку")} onClose={()=>!busy&&setOpen(false)} className={'life-workout-modal'+(session?' live':'')}>
+  return <><Modal title={session?t("Идёт тренировка"):t("Начать тренировку")} onClose={()=>!busy&&setOpen(false)} className={'life-workout-modal entry-form theme-health'+(session?' live':'')}>
     {!session?<form onSubmit={e=>{e.preventDefault();start();}}><div className="modal-body product-form">
-      {pro&&programs.length>0&&<label>{t("Программа")}<select value={program} onChange={e=>{setProgram(e.target.value);const row=programs.find(item=>item.id===e.target.value);if(row)setTitle(String(row.title));}}>
-        <option value="">{t("Свободная тренировка")}</option>{programs.map(row=><option value={row.id} key={row.id}>{String(row.title)}</option>)}</select></label>}
-      <label>{t("Название")}<input required value={title} maxLength={300} onChange={e=>setTitle(e.target.value)} placeholder={t("Например, силовая тренировка")}/></label>
+      <label className="product-field full">{t("Название")}<input required value={title} maxLength={300} onChange={e=>setTitle(e.target.value)} placeholder={t("Например, силовая тренировка")}/></label>
+      {pro&&programs.length>0&&<FormMore hint={String(programs.find(row=>row.id===program)?.title ?? '')}>
+        <label className="product-field">{t("Программа")}<select value={program} onChange={e=>{setProgram(e.target.value);const row=programs.find(item=>item.id===e.target.value);if(row)setTitle(String(row.title));}}>
+          <option value="">{t("Свободная тренировка")}</option>{programs.map(row=><option value={row.id} key={row.id}>{String(row.title)}</option>)}</select></label>
+      </FormMore>}
     </div><footer className="modal-footer"><button className="button primary"><Activity size={17}/>{t("Начать")}</button></footer></form>:
       <div className="modal-body life-workout-session">
         <header><span><i/>{t("Идёт тренировка")}</span><time>{clock(Math.max(0,Math.floor((now-session.started)/1000)))}</time></header>

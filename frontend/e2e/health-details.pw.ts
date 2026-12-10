@@ -23,6 +23,8 @@ test('Health records work from the forms, charts and schedules',async({page},inf
   const end=await sleep.getByLabel('Дата пробуждения').inputValue();
   expect((Date.parse(end)-Date.parse(start))/86400000).toBe(1);
   await expect(sleep.locator('.health-callout')).toContainText('0 ч 30 мин');
+  await expect(sleep.getByRole('button',{name:'4 Хорошо'})).toBeHidden();
+  await sleep.locator('.entry-more > summary').click();
   await sleep.getByRole('button',{name:'4 Хорошо'}).click();
   await sleep.getByRole('button',{name:'Сохранить',exact:true}).click();
   await expect(sleep).toBeHidden();
@@ -37,6 +39,8 @@ test('Health records work from the forms, charts and schedules',async({page},inf
   await weight.getByLabel('Вес',{exact:true}).fill('67,2');
   await weight.getByRole('button',{name:'Увеличить вес'}).click();
   await expect(weight.getByLabel('Вес',{exact:true})).toHaveValue(/67[.,]3/);
+  await expect(weight.getByLabel('Заметка')).toBeHidden();
+  await weight.locator('.entry-more > summary').click();
   await weight.getByLabel('Заметка').fill('Проверка измерения');
   await weight.getByRole('button',{name:'Сохранить',exact:true}).click();
   await expect(weight).toBeHidden();
@@ -61,6 +65,7 @@ test('Health records work from the forms, charts and schedules',async({page},inf
   for(const [index,name,reps,kg] of [[0,'Тяга','8','30'],[1,'Жим','10','20']] as const){
     if(index>0)await program.getByRole('button',{name:'Добавить упражнение'}).click();
     await program.getByLabel('Упражнение '+(index+1),{exact:true}).fill(name);
+    await program.locator('.entry-exercise-options > summary').nth(index).click();
     await program.getByLabel('Подходы',{exact:true}).nth(index).fill('2');
     await program.getByLabel('Повторы',{exact:true}).nth(index).fill(reps);
     await program.getByLabel('Вес, кг',{exact:true}).nth(index).fill(kg);
@@ -86,6 +91,8 @@ test('Health records work from the forms, charts and schedules',async({page},inf
   await expect(meal.getByRole('button',{name:'Обед',exact:true})).toHaveAttribute('aria-pressed','true');
   await meal.getByLabel('Что ели').fill('Курица и рис');
   await meal.getByLabel('Калории').fill('650');
+  await expect(meal.getByLabel('Белки')).toBeHidden();
+  await meal.locator('.entry-more > summary').click();
   await meal.getByLabel('Белки').fill('48');
   await meal.getByRole('button',{name:'Добавить',exact:true}).click();
   await expect(meal).toBeHidden();
@@ -108,6 +115,8 @@ test('Health records work from the forms, charts and schedules',async({page},inf
   await medication.getByLabel('Назначенная дозировка').fill('1 тестовая доза');
   await medication.getByRole('button',{name:'Время',exact:true}).click();
   await medication.getByLabel('Время приёма 2').fill('20:00');
+  await expect(medication.locator('.health-course-fields')).toBeHidden();
+  await medication.locator('.entry-more > summary').click();
   await medication.locator('.health-course-fields input[type=number]').fill('6');
   await medication.getByRole('button',{name:'Добавить',exact:true}).click();
   await expect(medication).toBeHidden();

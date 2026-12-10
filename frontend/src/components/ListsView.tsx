@@ -8,8 +8,27 @@ import { allPages } from '../lib/usePlanning';
 import { plural } from '../lib/dates';
 import { groceryDepartment } from '../lib/groceries';
 import type { ListItem, Notify, PlanningList } from '../lib/types';
-import { CheckButton, ConfirmDialog, EmptyState, Modal } from './ui';
+import { CheckButton, ConfirmDialog, EmptyState, FormMore, Modal } from './ui';
 import { ListNameDialog, PlanningListPicker } from './PlanningListPicker';
+
+type ItemDetails = {quantity: string; unit: string};
+const emptyDetails = {quantity: '', unit: ''};
+const validQuantity = (value: string) => !value || /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 9_999_999_999;
+
+function ItemDetailsFields({value, onChange, disabled, quantityError}: {
+  value: ItemDetails; onChange: (value: ItemDetails) => void; disabled: boolean; quantityError: string;
+}) {
+  return <div className="form-grid">
+    <label className="field">{t('Количество')}
+      <input className="input" inputMode="numeric" value={value.quantity} disabled={disabled} placeholder="1"
+        aria-invalid={Boolean(quantityError)} onChange={event => onChange({...value, quantity: event.target.value})}/>
+    </label>
+    <label className="field">{t('Единица')}
+      <input className="input" value={value.unit} maxLength={40} disabled={disabled}
+        onChange={event => onChange({...value, unit: event.target.value})} placeholder={t('шт., кг, л')}/>
+    </label>
+  </div>;
+}
 
 export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade, onSelectList }: {
   initialList?:string; lists: PlanningList[]; pro: boolean; refresh: () => Promise<void>;
@@ -17,6 +36,7 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade,
 }) {
   const [selected, setSelected] = useState(''), [loadedItems, setItems] = useState<ListItem[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [adding, setAdding] = useState(false), [title, setTitle] = useState(''), [busy, setBusy] = useState<string[]>([]);
+  const [itemDetails, setItemDetails] = useState<ItemDetails>(emptyDetails), [quantityError, setQuantityError] = useState('');
   const [listDialog, setListDialog] = useState<'new' | 'rename' | null>(null), [listName, setListName] = useState('');
   const [editItem, setEditItem] = useState<ListItem | null>(null), [bulk, setBulk] = useState(false), [bulkText, setBulkText] = useState('');
   const [deleting, setDeleting] = useState<{ type: 'list' | 'item'; id: string; title: string } | null>(null);
@@ -27,6 +47,7 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade,
   const current = currentPlanningList(lists,selected), currentId = current?.id;
   const requestId = useRef(0), activeId = useRef<string | undefined>(currentId);
   const newItem=useRef<HTMLInputElement>(null);
+  const addMore=useRef<HTMLDetailsElement>(null);
   activeId.current = currentId;
   const items = loadedItems.filter(item => item.list_id === currentId);
   useEffect(() => {
@@ -62,6 +83,8 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade,
   }
   useEffect(() => {
     activeId.current = currentId; setError(''); setTitle(''); setItems([]); setShop(false); setFilter('all'); setMenu(false);
+    setItemDetails(emptyDetails); setQuantityError('');
+    if (addMore.current) addMore.current.open = false;
     if (!currentId) { setLoading(false); return; }
     setLoading(true); void load(currentId);
     return () => { requestId.current++; if (activeId.current === currentId) activeId.current = undefined; };
@@ -71,8 +94,25 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade,
     event.preventDefault();
     if(!current?.is_editable||adding)return;
     if(!title.trim()){newItem.current?.focus();return;}
+    const quantity = itemDetails.quantity.trim();
+    if (!validQuantity(quantity)) {
+      setQuantityError(t('Введите целое число от 1 до 9 999 999 999.'));
+      if (addMore.current) addMore.current.open = true;
+      return;
+    }
     const submittedTitle = title, submittedId = current.id;
-    setAdding(true); try { await api(`/planning/lists/${submittedId}/items`, { method: 'POST', body: { title: submittedTitle.trim() } }); if (activeId.current === submittedId) setTitle(value => value === submittedTitle ? '' : value); await changed(); } catch (e) { notify(errorMessage(e), 'error'); } finally { setAdding(false); }
+    setAdding(true);
+    try {
+      await api(`/planning/lists/${submittedId}/items`, { method: 'POST', body: {
+        title: submittedTitle.trim(), ...(quantity ? {quantity: Number(quantity)} : {}), ...(itemDetails.unit.trim() ? {unit: itemDetails.unit.trim()} : {}),
+      } });
+      if (activeId.current === submittedId) {
+        setTitle(value => value === submittedTitle ? '' : value);
+        setItemDetails(emptyDetails);
+        if (addMore.current) addMore.current.open = false;
+      }
+      await changed();
+    } catch (e) { notify(errorMessage(e), 'error'); } finally { setAdding(false); }
   }
   async function toggle(item: ListItem) {
     setBusy(value => [...value, item.id]);
@@ -119,12 +159,19 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade,
       {current?.kind==='shopping'&&<button className="button primary life-list-shop" aria-pressed={shop} onClick={()=>{setShop(value=>!value);setFilter('all');setMenu(false);}}><ShoppingBasket size={15}/>{shop?t("Завершить покупки"):t("Режим магазина")}</button>}
       {current && !shop && <div className="list-menu"><button className="icon-button" aria-label={t("Настройки списка")} aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={20} /></button>{menu && <div className="action-menu"><button onClick={() => { setListName(current.name); setListDialog('rename'); setMenu(false); }} disabled={current.is_system}><Pencil size={14} />{t("Переименовать")}</button><button className="danger-text" disabled={current.is_system} onClick={() => { setDeleting({ type: 'list', id: current.id, title: current.name }); setMenu(false); }}><Trash2 size={14} />{t("Удалить список")}</button></div>}</div>}</header>
       {current && <><div className="list-progress"><span>{plural(checked, [t("пункт выполнен"), t("пункта выполнены"), t("пунктов выполнено")])}</span><span>{checked} / {items.length}</span><div className="progress-track"><i style={{ width: `${items.length ? checked / items.length * 100 : 0}%` }} /></div></div>
-      <form className="inline-add" onSubmit={add}>
+      <form className="entry-list-add entry-form entry-shopping" onSubmit={add}>
+        <div className="inline-add">
         <input ref={newItem} aria-label={t("Новый пункт списка")} placeholder={current.kind === 'shopping' ? t("Например, овсяное молоко") : t("Добавить новый пункт")} value={title} maxLength={300} onChange={e => setTitle(e.target.value)} disabled={!current.is_editable}/>
         <button className="button primary small" type="submit" disabled={adding||!current.is_editable}>
           {adding?<LoaderCircle className="spinner" size={15}/>:<Plus aria-hidden="true" size={17}/>}
           {t('Добавить')}
         </button>
+        </div>
+        {current.kind === 'shopping' && current.is_editable && <FormMore detailsRef={addMore} hint={itemDetails.quantity ? `${itemDetails.quantity} ${itemDetails.unit}`.trim() : undefined}>
+          <ItemDetailsFields value={itemDetails} onChange={value => {setItemDetails(value); setQuantityError('');}}
+            disabled={adding} quantityError={quantityError}/>
+          {quantityError && <p className="field-error" role="alert">{quantityError}</p>}
+        </FormMore>}
       </form>
       <div className="list-tools life-list-filters"><div className="life-pills">{([['all',t("Все"),items.length],['remaining',t("Осталось"),items.length-checked],['done',t("Готово"),checked]] as const).map(([key,label,count])=><button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label} · {count}</button>)}</div>
         {current.kind==='shopping'&&!shop&&<label><input type="checkbox" checked={grouped} onChange={e=>setGrouped(e.target.checked)}/>{t("Группировать по отделам")}</label>}
@@ -144,47 +191,42 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade,
 function ListItemDialog({ item, onClose, onSaved }: { item: ListItem; onClose: () => void; onSaved: () => Promise<void> }) {
   const savedQuantity=item.quantity===null?'':String(Number(item.quantity));
   const [title,setTitle]=useState(item.title);
-  const [quantity,setQuantity]=useState(savedQuantity);
-  const [unit,setUnit]=useState(item.unit||'');
+  const [details,setDetails]=useState<ItemDetails>({quantity: savedQuantity, unit: item.unit || ''});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [quantityError,setQuantityError]=useState('');
+  const more=useRef<HTMLDetailsElement>(null);
   async function save(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(busy||!title.trim())return;
-    const text=quantity.trim();
+    const text=details.quantity.trim();
     const changed=text!==savedQuantity;
     const count=text?Number(text):null;
-    if(changed&&count!==null&&(!/^\d+$/.test(text)||count<1||count>9_999_999_999)){
+    if(changed&&!validQuantity(text)){
       setQuantityError(t('Введите целое число от 1 до 9 999 999 999.'));
+      if (more.current) more.current.open = true;
       return;
     }
     setBusy(true);
     setError('');
     try {
       await api(`/planning/lists/${item.list_id}/items/${item.id}`,{method:'PATCH',body:{
-        title:title.trim(),unit:unit.trim()||null,version:item.version,...(changed?{quantity:count}:{}),
+        title:title.trim(),unit:details.unit.trim()||null,version:item.version,...(changed?{quantity:count}:{}),
       }});
       await onSaved();
       onClose();
     }catch(cause){setError(errorMessage(cause));}
     finally{setBusy(false);}
   }
-  return <Modal title={t('Редактировать пункт')} onClose={()=>{if(!busy)onClose();}} className="compact-modal" dismissOnBackdrop={false}>
+  return <Modal title={t('Редактировать пункт')} onClose={()=>{if(!busy)onClose();}} className="compact-modal entry-form entry-shopping" dismissOnBackdrop={false}>
     <form onSubmit={save}>
       <div className="modal-body">
         <label className="field">{t('Название')}
           <input className="input" value={title} maxLength={300} required autoFocus disabled={busy} onChange={event=>setTitle(event.target.value)}/>
         </label>
-        <div className="form-grid">
-          <label className="field">{t('Количество')}
-            <input className="input" inputMode="numeric" value={quantity} disabled={busy} placeholder="1"
-              aria-invalid={Boolean(quantityError)} onChange={event=>{setQuantity(event.target.value);setQuantityError('');}}/>
-          </label>
-          <label className="field">{t('Единица')}
-            <input className="input" value={unit} maxLength={40} disabled={busy} onChange={event=>setUnit(event.target.value)} placeholder={t('шт., кг, л')}/>
-          </label>
-        </div>
+        <FormMore className="entry-more-spaced" detailsRef={more} hint={details.quantity ? `${details.quantity} ${details.unit}`.trim() : undefined}>
+          <ItemDetailsFields value={details} onChange={value=>{setDetails(value);setQuantityError('');}} disabled={busy} quantityError={quantityError}/>
+        </FormMore>
         {(quantityError||error)&&<p className="field-error" role="alert">{quantityError||error}</p>}
       </div>
       <footer className="modal-footer">
@@ -196,5 +238,5 @@ function ListItemDialog({ item, onClose, onSaved }: { item: ListItem; onClose: (
 }
 function BulkDialog({ value, setValue, onClose, onSave }: { value: string; setValue: (text: string) => void; onClose: () => void; onSave: () => Promise<void> }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  return <Modal title={t("Добавить несколько пунктов")} description={t("Каждый пункт — с новой строки.")} onClose={() => !busy && onClose()} className="compact-modal"><form onSubmit={async e => { e.preventDefault(); setBusy(true); try { await onSave(); onClose(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } }}><div className="modal-body"><label className="field">{t("Ваш список")}<textarea className="input" autoFocus required rows={7} value={value} onChange={e => setValue(e.target.value)} placeholder={t("Овсяное молоко\nАвокадо\nЦельнозерновой хлеб")} /></label>{error && <p className="field-error" role="alert">{error}</p>}</div><footer className="modal-footer"><button className="button secondary" type="button" disabled={busy} onClick={onClose}>{t("Отмена")}</button><button className="button primary" disabled={busy || !value.trim()}>{busy && <LoaderCircle size={15} className="spinner" />}{t("Добавить пункты")}</button></footer></form></Modal>;
+  return <Modal title={t("Добавить несколько пунктов")} description={t("Каждый пункт — с новой строки.")} onClose={() => !busy && onClose()} className="compact-modal entry-form entry-shopping"><form onSubmit={async e => { e.preventDefault(); setBusy(true); try { await onSave(); onClose(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } }}><div className="modal-body"><label className="field">{t("Ваш список")}<textarea className="input" autoFocus required rows={7} value={value} onChange={e => setValue(e.target.value)} placeholder={t("Овсяное молоко\nАвокадо\nЦельнозерновой хлеб")} /></label>{error && <p className="field-error" role="alert">{error}</p>}</div><footer className="modal-footer"><button className="button secondary" type="button" disabled={busy} onClick={onClose}>{t("Отмена")}</button><button className="button primary" disabled={busy || !value.trim()}>{busy && <LoaderCircle size={15} className="spinner" />}{t("Добавить пункты")}</button></footer></form></Modal>;
 }

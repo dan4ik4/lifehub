@@ -52,7 +52,7 @@ export function BookQuotes({book, notify}: {book: Row; notify: Notify}) {
     }
   }
 
-  return <section className="book-quotes" aria-label={t('Цитаты')}>
+  return <section className="book-quotes entry-form theme-books" aria-label={t('Цитаты')}>
     <header className="book-quotes-heading">
       <h3>{t('Цитаты')}</h3>
       <button ref={addButton} className="button secondary" type="button" aria-expanded={draft !== null}

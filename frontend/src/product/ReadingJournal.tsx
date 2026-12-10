@@ -1,40 +1,43 @@
 import { t } from '../lib/language';
 import {useEffect,useRef,useState} from 'react';
-import {BookOpen,Check,Pencil,Plus,Tag} from 'lucide-react';
+import {BookOpen,Check,Pencil,Plus} from 'lucide-react';
 import {api,errorMessage} from '../lib/api';
 import {dayLabel,todayKey} from '../lib/dates';
 import type {Notify,User} from '../lib/types';
 import {LifeCard,LifeRings} from '../components/LifeCard';
 import {OverviewWidgets,WidgetGroup} from '../components/OverviewWidgets';
-import {Modal} from '../components/ui';
+import {FormMore,Modal} from '../components/ui';
 import {bodyFor,sections} from './schema';
 import type {Row} from './schema';
 
 export function DiaryComposer({user,day,onSaved,notify}:{user:User;day:string;onSaved:()=>void;notify:Notify}){
   const [text,setText]=useState(''),[title,setTitle]=useState(''),[mood,setMood]=useState<number|null>(null),[tags,setTags]=useState('');
-  const [extras,setExtras]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const saving=useRef(false);
+  const more=useRef<HTMLDetailsElement>(null);
   async function save(){
     if(!text.trim()||saving.current)return;
     saving.current=true;setBusy(true);setError('');
     try{
       await api('/diary/entries',{method:'POST',body:{day,title:title.trim(),text:text.trim(),mood,tags:tags.split(',').map(t=>t.trim()).filter(Boolean)}});
-      setText('');setTitle('');setMood(null);setTags('');setExtras(false);onSaved();notify(t("Запись сохранена"));
+      setText('');setTitle('');setMood(null);setTags('');
+      if (more.current) more.current.open=false;
+      onSaved();notify(t("Запись сохранена"));
     }catch(e){setError(errorMessage(e));}
     finally{saving.current=false;setBusy(false);}
   }
-  return <form className="life-diary-compose" onSubmit={e=>{e.preventDefault();void save();}}>
-    <div className="life-diary-compose-head"><label><span className="sr-only">{t("Дата записи")}</span>{dayLabel(day,{weekday:'long',day:'numeric',month:'long'})}</label>
-      <div className="life-mood" role="group" aria-label={t("Как прошёл день?")}><span>{t("Как прошёл день?")}</span>{[1,2,3,4,5].map(value=><button key={value} type="button" aria-pressed={mood===value} onClick={()=>setMood(mood===value?null:value)}>{value}</button>)}</div>
-    </div>
+  return <form className="life-diary-compose entry-form theme-books" onSubmit={e=>{e.preventDefault();void save();}}>
+    <div className="life-diary-compose-head"><time dateTime={day}>{dayLabel(day,{weekday:'long',day:'numeric',month:'long'})}</time></div>
     <label className="sr-only" htmlFor="life-diary-draft">{t("Запись в дневник")}</label>
     <textarea id="life-diary-draft" required maxLength={100000} value={text} onChange={e=>setText(e.target.value)} rows={3}
       placeholder={t("Что хочется сохранить сегодня?")} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();void save();}}}/>
-    {extras&&<div className="life-diary-extras"><label>{t("Название")}<input maxLength={300} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-      <label>{t("Теги через запятую")}<input maxLength={390} value={tags} onChange={e=>setTags(e.target.value)}/></label></div>}
+    <FormMore detailsRef={more}>
+      <div className="life-mood" role="group" aria-label={t("Как прошёл день?")}><span>{t("Как прошёл день?")}</span>{[1,2,3,4,5].map(value=><button key={value} type="button" aria-pressed={mood===value} onClick={()=>setMood(mood===value?null:value)}>{value}</button>)}</div>
+      <div className="life-diary-extras"><label>{t("Название")}<input maxLength={300} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <label>{t("Теги через запятую")}<input maxLength={390} value={tags} onChange={e=>setTags(e.target.value)}/></label></div>
+    </FormMore>
     {error&&<p className="field-error" role="alert">{error}</p>}
-    <footer><button type="button" className="life-text-link" aria-expanded={extras} onClick={()=>setExtras(open=>!open)}><Tag size={16}/>{t("Название и теги")}</button>
-      <button className="button primary" disabled={busy||!text.trim()}><Check size={15}/>{busy?t("Сохраняю…"):t("Сохранить")}</button></footer>
+    <footer><button className="button primary" disabled={busy||!text.trim()}><Check size={15}/>{busy?t("Сохраняю…"):t("Сохранить")}</button></footer>
   </form>;
 }
 
@@ -90,7 +93,7 @@ export function ReadingPanel({user,rows,pro,notify,onOpen,onSaved}:{user:User;ro
       <strong>{total??'—'} {target?t("из ")+target+t(" книг"):t("прочитано")}</strong>
       <button className="button secondary" onClick={()=>setGoal(target?String(target):'12')}>{target?t("Изменить цель"):t("Установить цель")}</button></LifeCard>}
     </WidgetGroup>
-    {bookmark && <Modal title={t("Закладка")} description={String(bookmark.book.title)} onClose={() => !busy && setBookmark(null)}>
+    {bookmark && <Modal title={t("Закладка")} description={String(bookmark.book.title)} className="entry-form theme-books" onClose={() => !busy && setBookmark(null)}>
       <form onSubmit={event => {
         event.preventDefault();
         const page = Number(bookmark.page);
@@ -105,24 +108,26 @@ export function ReadingPanel({user,rows,pro,notify,onOpen,onSaved}:{user:User;ro
         <div className="modal-body product-form">
           <label>{t("Прочитано страниц")}<input type="number" required min={0} max={Number(bookmark.book.total_pages ?? 100000)}
             step={1} value={bookmark.page} onChange={e => setBookmark({...bookmark, page: e.target.value})}/></label>
-          {!!bookmark.book.total_pages && <input type="range" aria-label={t("Прогресс чтения")} min={0} max={Number(bookmark.book.total_pages)}
-            value={bookmark.page || '0'} onChange={e => setBookmark({...bookmark, page: e.target.value})}/>}
-          {pro && <label>{t("Заметки о книге")}<textarea rows={4} maxLength={50000} value={bookmark.notes}
-            onChange={e => setBookmark({...bookmark, notes: e.target.value})}/></label>}
-          {pro && (bookmark.quote === null
-            ? <button className="button secondary" type="button" onClick={() => setBookmark({...bookmark, quote: ''})}>{t("Добавить цитату")}</button>
-            : <label>{t("Цитата со страницы {0}", Number(bookmark.page))}<textarea rows={3} maxLength={50000}
-                value={bookmark.quote} onChange={e => setBookmark({...bookmark, quote: e.target.value})}/></label>)}
+          {(pro || !!bookmark.book.total_pages) && <FormMore>
+            {!!bookmark.book.total_pages && <input type="range" aria-label={t("Прогресс чтения")} min={0} max={Number(bookmark.book.total_pages)}
+              value={bookmark.page || '0'} onChange={e => setBookmark({...bookmark, page: e.target.value})}/>}
+            {pro && <label className="product-field">{t("Заметки о книге")}<textarea rows={4} maxLength={50000} value={bookmark.notes}
+              onChange={e => setBookmark({...bookmark, notes: e.target.value})}/></label>}
+            {pro && (bookmark.quote === null
+              ? <button className="button secondary" type="button" onClick={() => setBookmark({...bookmark, quote: ''})}>{t("Добавить цитату")}</button>
+              : <label className="product-field">{t("Цитата со страницы {0}", Number(bookmark.page))}<textarea rows={3} maxLength={50000}
+                  value={bookmark.quote} onChange={e => setBookmark({...bookmark, quote: e.target.value})}/></label>)}
+          </FormMore>}
           {error && <p className="field-error" role="alert">{error}</p>}
         </div>
         <footer className="modal-footer"><button className="button primary" disabled={busy}>{t("Сохранить")}</button></footer>
       </form>
     </Modal>}
-    {goal!==null&&<Modal title={t("Цель на ")+year+t(" год")} onClose={()=>setGoal(null)}><form onSubmit={e=>{e.preventDefault();setTarget(Number(goal));try{localStorage.setItem(storage,goal);}catch{}setGoal(null);}}>
+    {goal!==null&&<Modal title={t("Цель на ")+year+t(" год")} className="entry-form theme-books" onClose={()=>setGoal(null)}><form onSubmit={e=>{e.preventDefault();setTarget(Number(goal));try{localStorage.setItem(storage,goal);}catch{}setGoal(null);}}>
       <div className="modal-body product-form"><label>{t("Сколько книг хотите прочитать?")}<input required type="number" min={1} max={1000} value={goal} onChange={e=>setGoal(e.target.value)}/></label></div>
       <footer className="modal-footer"><button className="button primary">{t("Сохранить")}</button></footer></form></Modal>}
-    {finish&&<Modal title={t("Книга прочитана")} description={t("Можно поставить оценку или сохранить сразу.")} onClose={()=>!busy&&setFinish(false)}>
-      <div className="modal-body life-mood">{[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={t("Оценка ")+value} aria-pressed={rating===value} onClick={()=>setRating(value)}>{value}</button>)}
+    {finish&&<Modal title={t("Книга прочитана")} className="entry-form theme-books" onClose={()=>!busy&&setFinish(false)}>
+      <div className="modal-body"><FormMore><div className="life-mood">{[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={t("Оценка ")+value} aria-pressed={rating===value} onClick={()=>setRating(value)}>{value}</button>)}</div></FormMore>
         {error&&<p className="field-error" role="alert">{error}</p>}</div>
       <footer className="modal-footer"><button className="button primary" disabled={busy} onClick={()=>void save({status:'read',rating:rating||null,finished_on:today})}>{t("Сохранить")}</button></footer></Modal>}
   </div></OverviewWidgets>;
