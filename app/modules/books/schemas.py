@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Annotated, Literal
-from pydantic import Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 from app.modules.planning.schemas import InputModel
 
 
@@ -27,6 +27,26 @@ class BookInput(InputModel):
         if self.started_on and self.finished_on and self.finished_on < self.started_on:
             raise ValueError("Finish date precedes start date")
         return self
+
+
+class BookQuoteInput(InputModel):
+    page: int = Field(ge=1, le=100000)
+    text: str = Field(min_length=1, max_length=50000)
+
+
+class BookmarkQuoteInput(BookQuoteInput):
+    version: int = Field(ge=1)
+    notes: str = Field(max_length=50000)
+
+
+class BookQuoteView(BaseModel):
+    id: str
+    page: int | None
+    text: str
+
+
+class BookQuotesView(BaseModel):
+    items: list[BookQuoteView]
 
 
 class DiaryInput(InputModel):

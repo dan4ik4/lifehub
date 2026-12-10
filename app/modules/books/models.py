@@ -22,6 +22,13 @@ class Book(OwnedRecord, Base):
     finished_on: Mapped[date | None] = mapped_column(Date)
 
 
+class BookQuote(OwnedRecord, Base):
+    __tablename__ = "book_quotes"
+    book_id: Mapped[UUID] = mapped_column(ForeignKey("books.id", ondelete="CASCADE"), index=True)
+    page: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+
+
 class DiaryEntry(OwnedRecord, Base):
     __tablename__ = "diary_entries"
     day: Mapped[date] = mapped_column(Date, index=True)

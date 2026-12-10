@@ -188,6 +188,7 @@ EXPORT_TABLES = {
     "finance_debts",
     "finance_debt_payments",
     "books",
+    "book_quotes",
     "diary_entries",
     "diary_weekly_reviews",
     "health_programs",

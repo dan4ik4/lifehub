@@ -1276,4 +1276,29 @@ UPDATE planning_lists SET pinned = true WHERE system_key = 'shopping';
 
 UPDATE alembic_version SET version_num='0024_list_placement' WHERE alembic_version.version_num = '0023_health_details';
 
+-- Running upgrade 0024_list_placement -> 0025_book_quotes
+
+CREATE TABLE book_quotes (
+    id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    book_id UUID NOT NULL,
+    page INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT pk_book_quotes PRIMARY KEY (id),
+    CONSTRAINT fk_book_quotes_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_book_quotes_book_id_books FOREIGN KEY(book_id) REFERENCES books (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_book_quotes_user_id ON book_quotes (user_id);
+
+CREATE INDEX ix_book_quotes_book_id ON book_quotes (book_id);
+
+CREATE INDEX ix_book_quotes_deleted_at ON book_quotes (deleted_at);
+
+UPDATE alembic_version SET version_num='0025_book_quotes' WHERE alembic_version.version_num = '0024_list_placement';
+
 COMMIT;

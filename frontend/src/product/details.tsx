@@ -13,6 +13,7 @@ import { Modal } from "../components/ui";
 import { GoalLinks, MilestoneEditor } from "./Extras";
 import { isPro, text, amount, dateLabel, Progress } from "./recordPresentation";
 import { FinanceAnalysis } from "./FinanceAnalysis";
+import { BookQuotes } from "./BookQuotes";
 import {displayWeight, weightLabel} from './weight';
 const categoryLabels:Record<string,string>={food:t("Еда"),transport:t("Транспорт"),home:t("Дом"),health:t("Здоровье"),leisure:t("Досуг"),other:t("Другое"),income:t("Доход")};
 type FinanceSnapshot = {
@@ -213,7 +214,7 @@ export function RecordDetail({
           </p>
         )}
         {!['diary','habits','goals','medications','savings','debts'].includes(s.key) && <dl className="hub-entry-facts">
-          {s.fields.filter(field => field.key!=='title' && item[field.key]!==null && item[field.key]!==undefined && item[field.key]!=='' && !Array.isArray(item[field.key])).map(field => {
+          {s.fields.filter(field => field.key!=='title' && !(s.key==='books' && field.key==='notes') && item[field.key]!==null && item[field.key]!==undefined && item[field.key]!=='' && !Array.isArray(item[field.key])).map(field => {
             const raw = item[field.key];
             const value = field.key==='kg' ? amount(displayWeight(raw,user.weight_unit))+' '+weightLabel(user.weight_unit)
               : field.type==='date' || field.type==='datetime-local' ? dateLabel(raw)
@@ -229,6 +230,13 @@ export function RecordDetail({
               <strong>{text(effort.name)}</strong><span>{text(effort.reps)}{effort.kg!=null?' × '+amount(effort.kg)+t(" кг"):t(" повторов")}</span>
             </li>)}</ul></dd></div>}
         </dl>}
+        {s.key === 'books' && isPro(user) && <>
+          <BookQuotes key={item.id} book={item} notify={notify}/>
+          {text(item.notes) && <details className="hub-disclosure book-notes">
+            <summary>{t('Заметки о книге')}</summary>
+            <p>{text(item.notes)}</p>
+          </details>}
+        </>}
         {s.key === "diary" && (
           <>
             <span className="eyebrow">{dateLabel(item.day)}</span>

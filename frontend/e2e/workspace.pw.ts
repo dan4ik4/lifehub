@@ -97,6 +97,26 @@ test('module pages fit desktop, tablet and phone', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a quote added from the book card retains its page after reloading the card', async ({ page }) => {
+  await page.goto('/modules/books');
+  await page.locator('.life-book-cover-button').click();
+  const card = page.getByRole('dialog');
+  const quotes = card.getByRole('region', { name: 'Цитаты' });
+  await quotes.getByRole('button', { name: 'Добавить цитату' }).click();
+  await quotes.getByLabel('Номер страницы').fill('42');
+  await quotes.getByLabel('Текст цитаты').fill('«Всё начинается с вопроса».\nПроверка второй строки.');
+  await quotes.getByRole('button', { name: 'Сохранить цитату' }).click();
+  const saved = quotes.getByRole('listitem').filter({ hasText: 'Всё начинается с вопроса' });
+  await expect(saved.locator('blockquote')).toHaveText('«Всё начинается с вопроса». Проверка второй строки.');
+  await expect(saved.getByText('Стр. 42', { exact: true })).toBeVisible();
+  await expect(quotes.getByLabel('Текст цитаты')).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 850 });
+  await page.reload();
+  await expect(saved.locator('blockquote')).toHaveText('«Всё начинается с вопроса». Проверка второй строки.');
+  await expect(saved.getByText('Стр. 42', { exact: true })).toBeVisible();
+});
+
 test('shopping checklist and reading bookmark survive reload on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 850 });
   await page.goto('/planning/lists');
@@ -125,7 +145,11 @@ test('shopping checklist and reading bookmark survive reload on a phone', async 
   await page.reload();
   await openBookmark.click();
   await expect(bookmark.getByLabel('Прочитано страниц')).toHaveValue('147');
-  await expect(bookmark.getByLabel('Заметки о книге')).toHaveValue('Синтетическая заметка для проверки\n\nСтр. 147 — «Начать с одного шага»');
+  await expect(bookmark.getByLabel('Заметки о книге')).toHaveValue('Синтетическая заметка для проверки');
+  await bookmark.getByRole('button', { name: 'Закрыть окно' }).click();
+  await page.locator('.life-book-cover-button').click();
+  const quote = page.getByRole('region', { name: 'Цитаты' }).getByRole('listitem').filter({ hasText: 'Начать с одного шага' });
+  await expect(quote.getByText('Стр. 147', { exact: true })).toBeVisible();
 
   await page.goto('/modules/books/diary');
   const diary = page.locator('.life-section-diary');

@@ -146,6 +146,49 @@ def test_books_and_diary_visibility(client, db, make_user, auth_headers):
     assert client.get("/api/v1/diary/entries/search", headers=h, params={"q": "joy"}).status_code == 403
 
 
+def test_book_quotes_keep_pages_and_are_scoped_to_the_book_owner(client, db, make_user, auth_headers):
+    user = make_user()
+    headers = auth_headers(user)
+    notes = 'A reading note.\n\nСтр. 5 — «Старая цитата»\n\nPage 12 — “Older quote”\n\nStr. 15 — „Dawny cytat”'
+    book = client.post("/api/v1/books", headers=headers, json={
+        "title": "Book", "status": "reading", "current_page": 20, "total_pages": 100, "notes": notes,
+    }).json()
+    path = f'/api/v1/books/{book["id"]}'
+    quotes_path = path + "/quotes"
+    text = 'A quote with "quotation marks".\nA second line.'
+    created = client.post(quotes_path, headers=headers, json={"page": 42, "text": text})
+    assert created.status_code == 201, created.text
+    assert created.json() == {"id": created.json()["id"], "page": 42, "text": text}
+    assert client.get(path, headers=headers).json() == book
+    items = client.get(quotes_path, headers=headers).json()["items"]
+    assert items[0] == created.json()
+    assert [(item["page"], item["text"]) for item in items[1:]] == [
+        (15, "Dawny cytat"), (12, "Older quote"), (5, "Старая цитата"),
+    ]
+
+    other = auth_headers(make_user())
+    assert client.get(quotes_path, headers=other).status_code == 404
+    assert client.post(quotes_path, headers=other, json={"page": 42, "text": text}).status_code == 404
+    for invalid in ({"page": 0, "text": text}, {"page": 101, "text": text}, {"page": 42, "text": "  "}):
+        assert client.post(quotes_path, headers=headers, json=invalid).status_code == 422
+
+    bookmark = {"page": 22, "text": "From a bookmark", "notes": notes, "version": book["version"]}
+    saved = client.post(path + "/bookmark", headers=headers, json=bookmark)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["current_page"] == 22
+    assert saved.json()["notes"] == notes
+    assert client.post(path + "/bookmark", headers=headers, json=bookmark).status_code == 409
+    quotes = client.get(quotes_path, headers=headers).json()["items"]
+    assert len(quotes) == 5
+    assert (quotes[0]["page"], quotes[0]["text"]) == (22, "From a bookmark")
+
+    user.plan = "free"
+    user.free_modules = ["books", "planning", "health"]
+    db.commit()
+    assert client.get(quotes_path, headers=headers).status_code == 403
+    assert client.post(quotes_path, headers=headers, json={"page": 42, "text": text}).status_code == 403
+
+
 def test_module_selection_enforced(client, make_user, auth_headers):
     h = auth_headers(make_user(plan="free", free_modules=["planning", "health", "finance"]))
     assert client.get("/api/v1/books", headers=h).status_code == 403

@@ -59,12 +59,15 @@ export function ReadingPanel({user,rows,pro,notify,onOpen,onSaved}:{user:User;ro
     return ()=>controller.abort();
   },[rows,pro,year]);
   const pct=book?.total_pages?Math.min(100,Math.round(100*Number(book.current_page)/Number(book.total_pages))):null;
-  async function save(next:Record<string,unknown>, source = book){
+  async function save(next:Record<string,unknown>, source = book, quote?:{text:string;page:number;notes:string}){
     if(!source||busy)return;
     setBusy(true);setError('');
     try{
       const body={...bodyFor(sections.books[0],{...source,...next}),version:source.version};
-      const updated=await api<Row>('/books/'+source.id,{method:'PATCH',body});
+      const path='/books/'+source.id;
+      const updated=quote
+        ? await api<Row>(path+'/bookmark',{method:'POST',body:{...quote,version:source.version}})
+        : await api<Row>(path,{method:'PATCH',body});
       setBook(updated.status==='reading'?updated:null);setFinish(false);setBookmark(null);onSaved();notify(t("Прогресс чтения сохранён"));
     }catch(e){setError(errorMessage(e));}
     finally{setBusy(false);}
@@ -90,16 +93,14 @@ export function ReadingPanel({user,rows,pro,notify,onOpen,onSaved}:{user:User;ro
     {bookmark && <Modal title={t("Закладка")} description={String(bookmark.book.title)} onClose={() => !busy && setBookmark(null)}>
       <form onSubmit={event => {
         event.preventDefault();
-        let notes = bookmark.notes;
-        if (pro && bookmark.quote?.trim()) {
-          const citation = t("Стр. {0} — «{1}»", Number(bookmark.page), bookmark.quote.trim());
-          notes = notes ? notes + '\n\n' + citation : citation;
-          if (notes.length > 50000) {
-            setError(t("Заметки вместе с цитатой могут занимать до 50 000 символов."));
-            return;
-          }
+        const page = Number(bookmark.page);
+        const text = pro ? bookmark.quote?.trim() : undefined;
+        if (text && page < 1) {
+          setError(t("Укажите номер страницы для цитаты."));
+          return;
         }
-        void save({current_page: Number(bookmark.page), ...(pro ? {notes} : {})}, bookmark.book);
+        void save({current_page: page, ...(pro ? {notes: bookmark.notes} : {})}, bookmark.book,
+          text ? {page, text, notes: bookmark.notes} : undefined);
       }}>
         <div className="modal-body product-form">
           <label>{t("Прочитано страниц")}<input type="number" required min={0} max={Number(bookmark.book.total_pages ?? 100000)}

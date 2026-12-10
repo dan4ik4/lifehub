@@ -1,20 +1,26 @@
 from datetime import date
+import re
 from unicodedata import normalize
+from uuid import UUID
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select, func, delete, or_
 from app.core.database import utcnow
 from app.core.dependencies import get_db
 from app.core.errors import AppError
-from app.core.owned import record, require_module
+from app.core.owned import lock_user, owned, record, require_module
 from app.core.resource_api import add_resource
 from app.modules.auth.dependencies import get_current_user
 from app.modules.planning.dependencies import EntitlementService
-from app.modules.books.models import Book, DiaryEntry, DiaryReview
-from app.modules.books.schemas import BookInput, DiaryInput
+from app.modules.books.models import Book, BookQuote, DiaryEntry, DiaryReview
+from app.modules.books.schemas import BookInput, BookQuoteInput, BookmarkQuoteInput, BookQuoteView, BookQuotesView, DiaryInput
 from app.modules.books.catalog import search_catalog
+from app.modules.dashboard.results import record_reading
 
 router = APIRouter(prefix="/api/v1", tags=["books and diary"])
+
+# The old bookmark editor appended localized quotations as paragraphs in book notes.
+LEGACY_QUOTE = re.compile(r"(?:\A|\r?\n\r?\n)(?:Стр\.|Page|Str\.) ([0-9]{1,6}) — [«“„](.+?)[»”](?=\r?\n\r?\n|\Z)", re.DOTALL)
 
 
 def member(user=Depends(get_current_user)):
@@ -122,6 +128,57 @@ def stats(year: int = Query(ge=1900, le=9998), user=Depends(member), db=Depends(
     }
 
 
+def quote_output(quote):
+    return BookQuoteView(id=str(quote.id), page=quote.page, text=quote.text)
+
+
+def add_quote(db, book, body):
+    if book.total_pages is not None and body.page > book.total_pages:
+        raise AppError(422, "book_quote_page", "Quote page exceeds total pages")
+    quote = BookQuote(user_id=book.user_id, book_id=book.id, page=body.page, text=body.text)
+    db.add(quote)
+    return quote
+
+
+@router.get("/books/{book_id}/quotes", response_model=BookQuotesView)
+def list_book_quotes(book_id: UUID, user=Depends(member), db=Depends(get_db)):
+    EntitlementService.require_pro(user)
+    book = owned(db, Book, user, book_id)
+    quotes = db.scalars(select(BookQuote).where(
+        BookQuote.book_id == book.id, BookQuote.user_id == user.id, BookQuote.deleted_at.is_(None)
+    ).order_by(BookQuote.created_at.desc(), BookQuote.id)).all()
+    legacy = [BookQuoteView(id=f"legacy-{match.start()}", page=int(match[1]) or None, text=match[2])
+              for match in LEGACY_QUOTE.finditer(book.notes)]
+    return BookQuotesView(items=[*(quote_output(quote) for quote in quotes), *reversed(legacy)])
+
+
+@router.post("/books/{book_id}/quotes", response_model=BookQuoteView, status_code=201)
+def create_book_quote(book_id: UUID, body: BookQuoteInput, user=Depends(member), db=Depends(get_db)):
+    EntitlementService.require_pro(user)
+    lock_user(db, user)
+    book = owned(db, Book, user, book_id)
+    quote = add_quote(db, book, body)
+    db.commit()
+    return quote_output(quote)
+
+
+@router.post("/books/{book_id}/bookmark")
+def save_bookmark_quote(book_id: UUID, body: BookmarkQuoteInput, user=Depends(member), db=Depends(get_db)):
+    EntitlementService.require_pro(user)
+    lock_user(db, user)
+    book = owned(db, Book, user, book_id, body.version)
+    add_quote(db, book, body)
+    previous = record(book)
+    values = {key: previous[key] for key in BookInput.model_fields}
+    values.update(current_page=body.page, notes=body.notes)
+    book_valid(db, user, values, book)
+    for key, value in values.items():
+        setattr(book, key, value)
+    record_reading(db, user, book, previous)
+    db.commit()
+    return book_output(book, user)
+
+
 @router.get("/diary/calendar")
 def diary_calendar(
     month: str = Query(pattern=r"^[1-8][0-9]{3}-(0[1-9]|1[0-2])$"), user=Depends(member), db=Depends(get_db)
@@ -176,8 +233,6 @@ def search(
     ).all()
     return {"items": [record(i) for i in items[:limit]], "has_more": len(items) > limit}
 
-
-from app.modules.dashboard.results import record_reading
 
 add_resource(router, "/books", Book, BookInput, "books", validate=book_valid, serialize=book_output, after_write=record_reading,
              preserve_omitted=("open_library_key", "cover_id"))
