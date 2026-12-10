@@ -1266,4 +1266,14 @@ CREATE INDEX ix_health_nutrition_targets_deleted_at ON health_nutrition_targets 
 
 UPDATE alembic_version SET version_num='0023_health_details' WHERE alembic_version.version_num = '0022_pdf_batches';
 
+-- Running upgrade 0023_health_details -> 0024_list_placement
+
+ALTER TABLE planning_lists ADD COLUMN pinned BOOLEAN DEFAULT false NOT NULL;
+
+ALTER TABLE planning_lists ADD COLUMN position INTEGER DEFAULT '0' NOT NULL;
+
+UPDATE planning_lists SET pinned = true WHERE system_key = 'shopping';
+
+UPDATE alembic_version SET version_num='0024_list_placement' WHERE alembic_version.version_num = '0023_health_details';
+
 COMMIT;

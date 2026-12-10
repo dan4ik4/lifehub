@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -120,9 +121,13 @@ def test_shopping_list_and_atomic_bulk_items_owner_scope(client, make_user, auth
     invalid = client.post(url + "/items/bulk", json={"items": [{"title": "Apple"}, {"title": ""}]}, headers=headers)
     assert invalid.status_code == 422
     assert db.scalar(select(func.count()).select_from(ListItem)) == 0
-    created = client.post(url + "/items/bulk", json={"items": [{"title": "Apple", "quantity": "2.5", "unit": "kg"}, {"title": "Tea"}]}, headers=headers)
+    fractional = client.post(url + "/items/bulk", json={"items": [{"title": "Apple", "quantity": 2.5}, {"title": "Tea"}]}, headers=headers)
+    assert fractional.status_code == 422
+    assert db.scalar(select(func.count()).select_from(ListItem)) == 0
+    created = client.post(url + "/items/bulk", json={"items": [{"title": "Apple", "quantity": 2, "unit": "kg"}, {"title": "Tea"}]}, headers=headers)
     assert created.status_code == 201, created.text
     first = created.json()["items"][0]
+    assert first["quantity"] == "2"
     assert client.patch(url + f"/items/{first['id']}", json={"version": 1, "checked": True}, headers=headers).status_code == 200
     assert client.patch(url + f"/items/{first['id']}", json={"version": 1, "checked": False}, headers=headers).status_code == 409
     current = client.get(url, headers=headers).json()
@@ -130,6 +135,50 @@ def test_shopping_list_and_atomic_bulk_items_owner_scope(client, make_user, auth
     other = auth_headers(make_user())
     assert client.get(url + "/items", headers=other).status_code == 404
     assert client.post(url + "/items/bulk", json={"items": [{"title": "Hijack"}]}, headers=other).status_code == 404
+
+
+def test_legacy_fractional_quantity_survives_an_unrelated_edit(client, make_user, auth_headers, db):
+    user = make_user()
+    headers = auth_headers(user)
+    shopping = client.get(f"{BASE}/lists", headers=headers).json()["items"][0]
+    item = ListItem(list_id=UUID(shopping["id"]), user_id=user.id, title="Milk", quantity=Decimal("2.5000"), unit="l")
+    db.add(item)
+    db.commit()
+    url = f"{BASE}/lists/{shopping['id']}/items/{item.id}"
+    renamed = client.patch(url, json={"version": 1, "title": "Oat milk"}, headers=headers)
+    assert renamed.status_code == 200 and renamed.json()["quantity"] == "2.5"
+    assert client.patch(url, json={"version": 2, "quantity": "2.5001"}, headers=headers).status_code == 422
+    updated = client.patch(url, json={"version": 2, "quantity": 3}, headers=headers)
+    assert updated.status_code == 200 and updated.json()["quantity"] == "3"
+
+
+def test_list_placement_persists_pins_and_requires_owned_anchors(client, make_user, auth_headers):
+    headers = auth_headers(make_user())
+    other = auth_headers(make_user())
+    path = f"{BASE}/lists"
+    shopping = client.get(path, headers=headers).json()["items"][0]
+    a = client.post(path, headers=headers, json={"name": "First"}).json()
+    b = client.post(path, headers=headers, json={"name": "Second"}).json()
+    external = client.post(path, headers=other, json={"name": "Other user's list"}).json()
+
+    def placement(item, **body):
+        return client.patch(f"{path}/{item['id']}/placement", headers=headers, json=body)
+
+    assert shopping["pinned"] and not a["pinned"]
+    assert placement(b, target_id=external["id"], before=True).status_code == 404
+    assert placement(external, pinned=True).status_code == 404
+    assert placement(b, target_id=shopping["id"], before=True).status_code == 409
+    assert placement(b, target_id=a["id"], before=True).status_code == 200
+    assert [row["id"] for row in client.get(path, headers=headers).json()["items"]] == [shopping["id"], b["id"], a["id"]]
+    pinned = placement(a, pinned=True)
+    assert pinned.status_code == 200
+    assert [(row["id"], row["pinned"]) for row in pinned.json()["items"]] == [
+        (a["id"], True), (shopping["id"], True), (b["id"], False),
+    ]
+    assert placement(a, pinned=False).status_code == 200
+    assert [(row["id"], row["pinned"]) for row in client.get(path, headers=headers).json()["items"]] == [
+        (shopping["id"], True), (a["id"], False), (b["id"], False),
+    ]
 
 
 def test_cursor_pages_are_stable_and_owner_bound(client, make_user, auth_headers):

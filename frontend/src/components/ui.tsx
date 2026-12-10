@@ -8,7 +8,9 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   return <span className="brand"><span className="brand-mark"><Leaf size={22} strokeWidth={1.8} /></span>{!compact && <span>life<span className="brand-light">hub</span><span className="brand-dot">.</span></span>}</span>;
 }
 
-export function Modal({ title, description, onClose, children, className = '' }: { title: string; description?: string; onClose: () => void; children: ReactNode; className?: string }) {
+export function Modal({ title, description, onClose, children, className = '', dismissOnBackdrop = true }: {
+  title: string; description?: string; onClose: () => void; children: ReactNode; className?: string; dismissOnBackdrop?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const active = document.activeElement as HTMLElement | null;
@@ -17,7 +19,7 @@ export function Modal({ title, description, onClose, children, className = '' }:
     const previous = document.body.style.overflow; document.body.style.overflow = 'hidden';
     return () => { dialog?.close(); document.body.style.overflow = previous; active?.focus(); };
   }, []);
-  return createPortal(<dialog className={`modal ${className}`} ref={ref} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) { const r = event.currentTarget.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose(); } }} aria-label={title}>
+  return createPortal(<dialog className={`modal ${className}`} ref={ref} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (dismissOnBackdrop && event.target === event.currentTarget) { const r = event.currentTarget.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose(); } }} aria-label={title}>
     <div className="modal-shell"><header className="modal-heading"><div><h2>{title}</h2>{description && <p>{description}</p>}</div><button className="icon-button" onClick={onClose} aria-label={t("Закрыть окно")}><X size={20} /></button></header>{children}</div>
   </dialog>, document.body);
 }

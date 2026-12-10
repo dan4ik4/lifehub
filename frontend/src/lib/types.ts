@@ -39,7 +39,7 @@ export interface CalendarEvent {
 export interface CalendarRange { from: string; to: string; timezone: string; tasks: TaskOccurrence[]; events: CalendarEvent[] }
 export interface PlanningList {
   id: string; name: string; kind: 'shopping' | 'custom'; is_system: boolean; is_editable: boolean;
-  item_count: number; completed_count: number; version: number; created_at: string; updated_at: string;
+  pinned?: boolean; item_count: number; completed_count: number; version: number; created_at: string; updated_at: string;
 }
 export interface ListItem {
   id: string; list_id: string; title: string; quantity: string | number | null; unit: string | null;

@@ -13,7 +13,7 @@ from app.modules.planning.schemas import (
     CalendarEventCreate, CalendarEventResponse, CalendarEventUpdate, CalendarRangeResponse,
     EventPageResponse, ListItemCollectionResponse, ListItemCreate, ListItemResponse,
     ListItemsBulkCreate, ListItemUpdate, PlanningListCollectionResponse, PlanningListCreate,
-    PlanningListResponse, PlanningListUpdate, TaskCompleteRequest, TaskCreate,
+    PlanningListPlacement, PlanningListResponse, PlanningListUpdate, TaskCompleteRequest, TaskCreate,
     TaskOccurrenceResponse, TaskPageResponse, TaskResponse, TaskUpdate,
 )
 from app.modules.planning.service import PlanningService
@@ -118,7 +118,7 @@ def delete_event(event_id: UUID, service: Service, scope: Literal["this", "futur
 @router.get("/lists", response_model=PlanningListCollectionResponse)
 def list_lists(service: Service):
     service.ensure_shopping_list()
-    return {"items": [service.list_response(item) for item in service.session.scalars(service.lists.query())]}
+    return {"items": [service.list_response(item) for item in service.ordered_lists()]}
 
 
 @router.post("/lists", response_model=PlanningListResponse, status_code=201)
@@ -134,6 +134,11 @@ def get_list(list_id: UUID, service: Service):
 @router.patch("/lists/{list_id}", response_model=PlanningListResponse)
 def update_list(list_id: UUID, payload: PlanningListUpdate, service: Service):
     return service.list_response(service.update_list(list_id, payload))
+
+
+@router.patch("/lists/{list_id}/placement", response_model=PlanningListCollectionResponse)
+def place_list(list_id: UUID, payload: PlanningListPlacement, service: Service):
+    return {"items": [service.list_response(item) for item in service.place_list(list_id, payload)]}
 
 
 @router.delete("/lists/{list_id}", status_code=204)

@@ -1,16 +1,20 @@
 import { t } from '../lib/language';
-import { listDisplayName } from '../lib/workspace';
+import { currentPlanningList, listDisplayName } from '../lib/workspace';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowDown, ArrowUp, CheckCheck, Crown, Send, ListChecks, LoaderCircle, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Crown, Send, ListChecks, LoaderCircle, MoreHorizontal, Pencil, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { allPages } from '../lib/usePlanning';
 import { plural } from '../lib/dates';
 import { groceryDepartment } from '../lib/groceries';
 import type { ListItem, Notify, PlanningList } from '../lib/types';
 import { CheckButton, ConfirmDialog, EmptyState, Modal } from './ui';
+import { ListNameDialog, PlanningListPicker } from './PlanningListPicker';
 
-export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade }: { initialList?:string; lists: PlanningList[]; pro: boolean; refresh: () => Promise<void>; notify: Notify; onUpgrade: () => void }) {
+export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade, onSelectList }: {
+  initialList?:string; lists: PlanningList[]; pro: boolean; refresh: () => Promise<void>;
+  notify: Notify; onUpgrade: () => void; onSelectList:(id:string)=>void;
+}) {
   const [selected, setSelected] = useState(''), [loadedItems, setItems] = useState<ListItem[]>([]), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [adding, setAdding] = useState(false), [title, setTitle] = useState(''), [busy, setBusy] = useState<string[]>([]);
   const [listDialog, setListDialog] = useState<'new' | 'rename' | null>(null), [listName, setListName] = useState('');
@@ -19,9 +23,10 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade 
   const [filter,setFilter]=useState<'all'|'remaining'|'done'>('all');
   const [shop,setShop]=useState(false),[grouped,setGrouped]=useState(true),[shared,setShared]=useState<string|null>(null);
   const [menu,setMenu]=useState(false);
-  useEffect(()=>{if(initialList)setSelected(initialList);},[initialList]);
-  const current = lists.find(list => list.id === selected) || lists[0], currentId = current?.id;
+  useEffect(()=>setSelected(initialList??''),[initialList]);
+  const current = currentPlanningList(lists,selected), currentId = current?.id;
   const requestId = useRef(0), activeId = useRef<string | undefined>(currentId);
+  const newItem=useRef<HTMLInputElement>(null);
   activeId.current = currentId;
   const items = loadedItems.filter(item => item.list_id === currentId);
   useEffect(() => {
@@ -63,7 +68,9 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade 
   }, [currentId]);
   async function changed() { const id = activeId.current; if (id) await load(id); await refresh(); }
   async function add(event: FormEvent) {
-    event.preventDefault(); if (!title.trim() || !current) return;
+    event.preventDefault();
+    if(!current?.is_editable||adding)return;
+    if(!title.trim()){newItem.current?.focus();return;}
     const submittedTitle = title, submittedId = current.id;
     setAdding(true); try { await api(`/planning/lists/${submittedId}/items`, { method: 'POST', body: { title: submittedTitle.trim() } }); if (activeId.current === submittedId) setTitle(value => value === submittedTitle ? '' : value); await changed(); } catch (e) { notify(errorMessage(e), 'error'); } finally { setAdding(false); }
   }
@@ -96,7 +103,11 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade 
   function share(){
     setShared((current ? listDisplayName(current) : t("Список"))+'\n'+items.map(item=>(item.checked?'✓ ':'• ')+item.title+(item.quantity?' · '+item.quantity+' '+(item.unit??''):'')).join('\n'));
   }
-  return <div className={'lists-layout life-lists'+(shop?' shopping-mode':'')}><aside className="list-collection"><div className="section-heading"><span className="eyebrow">{t("МОИ СПИСКИ")}</span><button className="icon-button small" aria-label={t("Создать список")} onClick={() => { if (!pro) { onUpgrade(); return; } setListName(''); setListDialog('new'); }}><Plus size={18} /></button></div>{lists.map(list => <button key={list.id} className={`collection-item ${currentId === list.id ? 'selected' : ''}`} onClick={() => { setSelected(list.id); setMenu(false); }}><span className={`collection-icon ${list.kind === 'shopping' ? 'peach' : 'green'}`}>{list.kind === 'shopping' ? <ShoppingBasket size={21} /> : <ListChecks size={21} />}</span><span><strong>{listDisplayName(list)}</strong><small>{list.completed_count} {t("из")} {list.item_count} {t("готово")}</small></span><span className="collection-count">{list.item_count - list.completed_count}</span></button>)}<button className="new-list-button" onClick={() => { if (!pro) { onUpgrade(); return; } setListName(''); setListDialog('new'); }}><Plus size={16} />{t("Новый список")} {!pro && <Crown size={13} />}</button><div className="list-tip"><span>{t("Чуть меньше в голове.")}</span><p>{t("Списки помогут освободить место для того, что действительно важно.")}</p></div></aside>
+  return <div className={'lists-layout life-lists'+(shop?' shopping-mode':'')}><aside className="list-collection">
+    <div className="section-heading"><span className="eyebrow">{t("МОИ СПИСКИ")}</span><button className="icon-button small" aria-label={t("Создать список")} onClick={() => { if (!pro) { onUpgrade(); return; } setListName(''); setListDialog('new'); }}><Plus size={18} /></button></div>
+    <PlanningListPicker lists={lists} selectedId={currentId} refresh={refresh} notify={notify}
+      onSelect={id=>{setSelected(id);setMenu(false);onSelectList(id);}}/>
+    <button className="new-list-button" onClick={() => { if (!pro) { onUpgrade(); return; } setListName(''); setListDialog('new'); }}><Plus size={16} />{t("Новый список")} {!pro && <Crown size={13} />}</button></aside>
     <section className="panel list-detail"><header className="list-detail-header">
       <div className="life-list-heading">
         <div className="list-title-icon">{current?.kind === 'shopping' ? <ShoppingBasket size={25} /> : <ListChecks size={25} />}</div>
@@ -108,7 +119,13 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade 
       {current?.kind==='shopping'&&<button className="button primary life-list-shop" aria-pressed={shop} onClick={()=>{setShop(value=>!value);setFilter('all');setMenu(false);}}><ShoppingBasket size={15}/>{shop?t("Завершить покупки"):t("Режим магазина")}</button>}
       {current && !shop && <div className="list-menu"><button className="icon-button" aria-label={t("Настройки списка")} aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={20} /></button>{menu && <div className="action-menu"><button onClick={() => { setListName(current.name); setListDialog('rename'); setMenu(false); }} disabled={current.is_system}><Pencil size={14} />{t("Переименовать")}</button><button className="danger-text" disabled={current.is_system} onClick={() => { setDeleting({ type: 'list', id: current.id, title: current.name }); setMenu(false); }}><Trash2 size={14} />{t("Удалить список")}</button></div>}</div>}</header>
       {current && <><div className="list-progress"><span>{plural(checked, [t("пункт выполнен"), t("пункта выполнены"), t("пунктов выполнено")])}</span><span>{checked} / {items.length}</span><div className="progress-track"><i style={{ width: `${items.length ? checked / items.length * 100 : 0}%` }} /></div></div>
-      <form className="inline-add" onSubmit={add}><Plus size={19} /><input aria-label={t("Новый пункт списка")} placeholder={current.kind === 'shopping' ? t("Например, овсяное молоко") : t("Добавить новый пункт")} value={title} maxLength={300} onChange={e => setTitle(e.target.value)} disabled={!current.is_editable} /><button className="button primary small" disabled={!title.trim() || adding || !current.is_editable}>{adding ? <LoaderCircle className="spinner" size={15} /> : t("Добавить")}</button></form>
+      <form className="inline-add" onSubmit={add}>
+        <input ref={newItem} aria-label={t("Новый пункт списка")} placeholder={current.kind === 'shopping' ? t("Например, овсяное молоко") : t("Добавить новый пункт")} value={title} maxLength={300} onChange={e => setTitle(e.target.value)} disabled={!current.is_editable}/>
+        <button className="button primary small" type="submit" disabled={adding||!current.is_editable}>
+          {adding?<LoaderCircle className="spinner" size={15}/>:<Plus aria-hidden="true" size={17}/>}
+          {t('Добавить')}
+        </button>
+      </form>
       <div className="list-tools life-list-filters"><div className="life-pills">{([['all',t("Все"),items.length],['remaining',t("Осталось"),items.length-checked],['done',t("Готово"),checked]] as const).map(([key,label,count])=><button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label} · {count}</button>)}</div>
         {current.kind==='shopping'&&!shop&&<label><input type="checkbox" checked={grouped} onChange={e=>setGrouped(e.target.checked)}/>{t("Группировать по отделам")}</label>}
         <button className="text-button" disabled={!current.is_editable} onClick={()=>setBulk(true)}><Plus size={15}/>{t("Добавить несколько")}</button></div></>}
@@ -117,20 +134,65 @@ export function ListsView({ initialList, lists, pro, refresh, notify, onUpgrade 
     {shared!==null&&<Modal title={t("Поделиться списком")} onClose={()=>setShared(null)}><div className="modal-body product-form"><textarea readOnly rows={8} aria-label={t("Текст списка")} value={shared}/></div>
       <footer className="modal-footer"><button className="button primary" onClick={async()=>{try{await navigator.clipboard.writeText(shared);notify(t("Список скопирован"));setShared(null);}catch{notify(t("Не удалось скопировать список"),'error');}}}>{t("Скопировать")}</button></footer>
     </Modal>}
-    {listDialog && <NameDialog title={listDialog === 'new' ? t("Новый список") : t("Переименовать список")} value={listName} onClose={() => setListDialog(null)} onSave={async name => { const result = await api<PlanningList>(`/planning/lists${listDialog === 'rename' ? '/' + currentId : ''}`, { method: listDialog === 'rename' ? 'PATCH' : 'POST', body: { name, ...(listDialog === 'rename' ? { version: current?.version } : {}) } }); setSelected(result.id); await refresh(); notify(listDialog === 'new' ? t("Список создан") : t("Название обновлено")); }} />}
+    {listDialog && <ListNameDialog title={listDialog === 'new' ? t("Новый список") : t("Переименовать список")} value={listName} onClose={() => setListDialog(null)} onSave={async name => { const result = await api<PlanningList>(`/planning/lists${listDialog === 'rename' ? '/' + currentId : ''}`, { method: listDialog === 'rename' ? 'PATCH' : 'POST', body: { name, ...(listDialog === 'rename' ? { version: current?.version } : {}) } }); setSelected(result.id); await refresh(); onSelectList(result.id); notify(listDialog === 'new' ? t("Список создан") : t("Название обновлено")); }} />}
     {editItem && <ListItemDialog item={editItem} onClose={() => setEditItem(null)} onSaved={async () => { await changed(); notify(t("Пункт обновлён")); }} />}
     {bulk && <BulkDialog value={bulkText} setValue={setBulkText} onClose={() => setBulk(false)} onSave={async () => { const titles = bulkText.split('\n').map(t => t.trim()).filter(Boolean); if (!titles.length || titles.length > 100) throw new Error(t("Добавьте от 1 до 100 строк.")); if (titles.some(t => t.length > 300)) throw new Error(t("Название пункта — до 300 символов.")); await api(`/planning/lists/${currentId}/items/bulk`, { method: 'POST', body: { items: titles.map(title => ({ title })) } }); setBulkText(''); await changed(); notify(t("Пункты добавлены")); }} />}
     {deleting && <ConfirmDialog title={deleting.type === 'list' ? t("Удалить список?") : t("Удалить пункт?")} description={t("«{0}» {1}. Это действие нельзя отменить.", deleting.title, deleting.type === 'list' ? t("и все его пункты будут удалены") : t("будет удалён"))} onClose={() => setDeleting(null)} onConfirm={async () => { await api(`/planning/lists/${deleting.type === 'list' ? deleting.id : currentId + '/items/' + deleting.id}`, { method: 'DELETE' }); if (deleting.type === 'list') { setSelected(''); await refresh(); } else await changed(); notify(t("Удалено")); }} />}
   </div>;
 }
 
-function NameDialog({ title, value, onClose, onSave }: { title: string; value: string; onClose: () => void; onSave: (value: string) => Promise<void> }) {
-  const [name, setName] = useState(value), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  return <Modal title={title} onClose={() => !busy && onClose()} className="compact-modal"><form onSubmit={async e => { e.preventDefault(); setBusy(true); try { await onSave(name.trim()); onClose(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } }}><div className="modal-body"><label className="field">{t("Название")}<input className="input" autoFocus required maxLength={100} value={name} onChange={e => setName(e.target.value)} placeholder={t("Например, идеи для выходных")} /></label>{error && <p className="field-error" role="alert">{error}</p>}</div><footer className="modal-footer"><button className="button secondary" type="button" disabled={busy} onClick={onClose}>{t("Отмена")}</button><button className="button primary" disabled={busy || !name.trim()}>{busy && <LoaderCircle size={15} className="spinner" />}{t("Сохранить")}</button></footer></form></Modal>;
-}
 function ListItemDialog({ item, onClose, onSaved }: { item: ListItem; onClose: () => void; onSaved: () => Promise<void> }) {
-  const [title, setTitle] = useState(item.title), [quantity, setQuantity] = useState(item.quantity ? String(Number(item.quantity)) : ''), [unit, setUnit] = useState(item.unit || ''), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  return <Modal title={t("Редактировать пункт")} onClose={() => !busy && onClose()} className="compact-modal"><form onSubmit={async e => { e.preventDefault(); setBusy(true); try { await api(`/planning/lists/${item.list_id}/items/${item.id}`, { method: 'PATCH', body: { title: title.trim(), quantity: quantity ? Number(quantity) : null, unit: unit.trim() || null, version: item.version } }); await onSaved(); onClose(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); } }}><div className="modal-body"><label className="field">{t("Название")}<input className="input" value={title} maxLength={300} required autoFocus onChange={e => setTitle(e.target.value)} /></label><div className="form-grid"><label className="field">{t("Количество")}<input className="input" type="number" min="0.0001" step="0.0001" value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="1" /></label><label className="field">{t("Единица")}<input className="input" value={unit} maxLength={40} onChange={e => setUnit(e.target.value)} placeholder={t("шт., кг, л")} /></label></div>{error && <p className="field-error" role="alert">{error}</p>}</div><footer className="modal-footer"><button className="button secondary" type="button" disabled={busy} onClick={onClose}>{t("Отмена")}</button><button className="button primary" disabled={busy || !title.trim()}>{busy && <LoaderCircle size={15} className="spinner" />}{t("Сохранить")}</button></footer></form></Modal>;
+  const savedQuantity=item.quantity===null?'':String(Number(item.quantity));
+  const [title,setTitle]=useState(item.title);
+  const [quantity,setQuantity]=useState(savedQuantity);
+  const [unit,setUnit]=useState(item.unit||'');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [quantityError,setQuantityError]=useState('');
+  async function save(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(busy||!title.trim())return;
+    const text=quantity.trim();
+    const changed=text!==savedQuantity;
+    const count=text?Number(text):null;
+    if(changed&&count!==null&&(!/^\d+$/.test(text)||count<1||count>9_999_999_999)){
+      setQuantityError(t('Введите целое число от 1 до 9 999 999 999.'));
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/planning/lists/${item.list_id}/items/${item.id}`,{method:'PATCH',body:{
+        title:title.trim(),unit:unit.trim()||null,version:item.version,...(changed?{quantity:count}:{}),
+      }});
+      await onSaved();
+      onClose();
+    }catch(cause){setError(errorMessage(cause));}
+    finally{setBusy(false);}
+  }
+  return <Modal title={t('Редактировать пункт')} onClose={()=>{if(!busy)onClose();}} className="compact-modal" dismissOnBackdrop={false}>
+    <form onSubmit={save}>
+      <div className="modal-body">
+        <label className="field">{t('Название')}
+          <input className="input" value={title} maxLength={300} required autoFocus disabled={busy} onChange={event=>setTitle(event.target.value)}/>
+        </label>
+        <div className="form-grid">
+          <label className="field">{t('Количество')}
+            <input className="input" inputMode="numeric" value={quantity} disabled={busy} placeholder="1"
+              aria-invalid={Boolean(quantityError)} onChange={event=>{setQuantity(event.target.value);setQuantityError('');}}/>
+          </label>
+          <label className="field">{t('Единица')}
+            <input className="input" value={unit} maxLength={40} disabled={busy} onChange={event=>setUnit(event.target.value)} placeholder={t('шт., кг, л')}/>
+          </label>
+        </div>
+        {(quantityError||error)&&<p className="field-error" role="alert">{quantityError||error}</p>}
+      </div>
+      <footer className="modal-footer">
+        <button className="button secondary" type="button" disabled={busy} onClick={onClose}>{t('Отмена')}</button>
+        <button className="button primary" disabled={busy||!title.trim()}>{busy&&<LoaderCircle size={15} className="spinner"/>}{t('Сохранить')}</button>
+      </footer>
+    </form>
+  </Modal>;
 }
 function BulkDialog({ value, setValue, onClose, onSave }: { value: string; setValue: (text: string) => void; onClose: () => void; onSave: () => Promise<void> }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('');

@@ -7,11 +7,12 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.database import utcnow
 from app.core.errors import AppError
+from app.core.owned import lock_user
 from app.modules.planning.crud import CalendarEventCrud, ListCrud, ListItemCrud, ReminderCrud, TaskCrud
 from app.modules.planning.dependencies import EntitlementService, require_pro
 from app.modules.planning.models import CalendarEvent, EventException, ListItem, PlanningList, Reminder, Task, TaskOccurrence
 from app.modules.planning.recurrence import MAX_OCCURRENCES, RecurrenceService, validate_datetime, zone
-from app.modules.planning.schemas import CalendarEventCreate, CalendarEventResponse, ListItemCreate, ListItemResponse, PlanningListResponse, RecurrenceRuleResponse, ReminderResponse, TaskCreate, TaskOccurrenceResponse, TaskResponse
+from app.modules.planning.schemas import CalendarEventCreate, CalendarEventResponse, ListItemCreate, ListItemResponse, PlanningListPin, PlanningListResponse, RecurrenceRuleResponse, ReminderResponse, TaskCreate, TaskOccurrenceResponse, TaskResponse
 
 
 def conflict():
@@ -264,7 +265,8 @@ class PlanningService:
         if item is None:
             try:
                 with self.session.begin_nested():
-                    item = PlanningList(user_id=self.user.id, name="Покупки", kind="shopping", is_system=True, system_key="shopping")
+                    item = PlanningList(user_id=self.user.id, name="Покупки", kind="shopping", is_system=True,
+                                        system_key="shopping", pinned=True)
                     self.session.add(item)
                     self.session.flush()
             except IntegrityError:
@@ -282,10 +284,51 @@ class PlanningService:
 
     def create_list(self, payload, *, commit=True):
         require_pro(self.user)
-        item = PlanningList(user_id=self.user.id, name=payload.name)
+        lock_user(self.session, self.user)
+        last_position = self.session.scalar(select(func.max(PlanningList.position)).where(
+            PlanningList.user_id == self.user.id, PlanningList.deleted_at.is_(None)
+        ))
+        item = PlanningList(user_id=self.user.id, name=payload.name, position=(last_position or 0) + 1)
         self.session.add(item)
         self.finish(commit)
         return item
+
+    def ordered_lists(self, *, lock=False):
+        query = self.lists.query().order_by(
+            PlanningList.pinned.desc(), PlanningList.position, PlanningList.created_at, PlanningList.id
+        )
+        if lock:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return list(self.session.scalars(query))
+
+    def place_list(self, list_id, payload):
+        lock_user(self.session, self.user)
+        lists = self.ordered_lists(lock=True)
+        by_id = {item.id: item for item in lists}
+        item = by_id.get(list_id)
+        if item is None:
+            raise AppError(404, "not_found", "Resource not found")
+        if isinstance(payload, PlanningListPin):
+            if item.pinned == payload.pinned:
+                return lists
+            lists.remove(item)
+            item.pinned = payload.pinned
+            index = 0 if item.pinned else sum(other.pinned for other in lists)
+        else:
+            target = by_id.get(payload.target_id)
+            if target is None:
+                raise AppError(404, "not_found", "Resource not found")
+            if target is item:
+                return lists
+            if item.pinned != target.pinned:
+                raise AppError(409, "list_pin_group", "Move lists within the same pin group")
+            lists.remove(item)
+            index = lists.index(target) + int(not payload.before)
+        lists.insert(index, item)
+        for order, entry in enumerate(lists):
+            entry.position = order
+        self.finish()
+        return lists
 
     def update_list(self, list_id, payload, *, commit=True):
         item = self.lists.get(list_id, lock=True)
@@ -299,6 +342,7 @@ class PlanningService:
         return item
 
     def delete_list(self, list_id, *, commit=True):
+        lock_user(self.session, self.user)
         item = self.lists.get(list_id, lock=True)
         if not item.is_system:
             require_pro(self.user)
@@ -367,7 +411,7 @@ class PlanningService:
 
     def list_response(self, item):
         counts = self.session.execute(select(func.count(ListItem.id), func.count(ListItem.id).filter(ListItem.checked.is_(True))).where(ListItem.list_id == item.id, ListItem.user_id == self.user.id, ListItem.deleted_at.is_(None))).one()
-        return PlanningListResponse(**{key: getattr(item, key) for key in ("id", "name", "kind", "is_system", "version", "created_at", "updated_at")}, is_editable=(item.is_system or EntitlementService.is_pro(self.user)), item_count=counts[0], completed_count=counts[1])
+        return PlanningListResponse(**{key: getattr(item, key) for key in ("id", "name", "kind", "is_system", "pinned", "version", "created_at", "updated_at")}, is_editable=(item.is_system or EntitlementService.is_pro(self.user)), item_count=counts[0], completed_count=counts[1])
 
     @staticmethod
     def list_item_response(item):

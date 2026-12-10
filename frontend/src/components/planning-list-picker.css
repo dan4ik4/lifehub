@@ -1,0 +1,95 @@
+.planning-list-picker {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+}
+
+.planning-list-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 40px;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+}
+
+.planning-list-choice:is(:hover, .selected, :focus-within) {
+  background: white;
+  border-color: var(--life-line);
+}
+
+.planning-list-grip {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  color: var(--life-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.planning-list-grip:active { cursor: grabbing; }
+
+.app-layout .planning-list-choice .planning-list-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--life-text);
+  text-align: left;
+}
+
+.planning-list-open > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.planning-list-open :is(svg, small) { flex-shrink: 0; }
+.planning-list-open small { font-size: var(--text-small); color: var(--life-muted); }
+.planning-list-pin { color: var(--life-primary); }
+
+.app-layout .planning-list-choice .planning-list-menu-trigger {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0;
+  color: var(--life-muted);
+}
+
+.planning-list-picker-sidebar .planning-list-choice { grid-template-columns: 18px minmax(0, 1fr) 31px; }
+.planning-list-picker-sidebar .planning-list-open { gap: 4px; }
+
+.planning-list-choice:is(.drop-before, .drop-after)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--life-primary);
+  pointer-events: none;
+}
+.planning-list-choice.drop-before::after { top: -3px; }
+.planning-list-choice.drop-after::after { bottom: -3px; }
+
+.action-menu.planning-list-menu {
+  position: fixed;
+  z-index: 80;
+  min-width: min(220px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+
+.planning-list-menu button { min-height: 44px; }
+
+@media (max-width: 760px) {
+  .planning-list-choice { grid-template-columns: 36px minmax(0, 1fr) 44px; }
+  .app-layout .planning-list-choice .planning-list-menu-trigger { min-height: 44px; }
+  .list-collection .planning-list-picker {
+    max-height: min(45dvh, 360px);
+    overflow-y: auto;
+  }
+}

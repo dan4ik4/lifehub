@@ -1,10 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, field_serializer, field_validator, model_validator
 
 
 class InputModel(BaseModel):
@@ -94,9 +94,30 @@ class PlanningListUpdate(PlanningListCreate):
     version: int | None = Field(default=None, ge=1)
 
 
+class PlanningListPin(InputModel):
+    pinned: bool
+
+
+class PlanningListMove(InputModel):
+    target_id: UUID
+    before: bool
+
+
+PlanningListPlacement = PlanningListPin | PlanningListMove
+
+
+def reject_boolean_quantity(value):
+    if isinstance(value, bool):
+        raise ValueError("Quantity must be a whole number")
+    return value
+
+
+ItemQuantity = Annotated[int, Field(gt=0, le=9_999_999_999), BeforeValidator(reject_boolean_quantity)]
+
+
 class ListItemCreate(InputModel):
     title: str = Field(min_length=1, max_length=300)
-    quantity: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=4)
+    quantity: ItemQuantity | None = None
     unit: str | None = Field(default=None, min_length=1, max_length=40)
     checked: bool = False
     position: int | None = Field(default=None, ge=0, le=2147483647)
@@ -105,7 +126,7 @@ class ListItemCreate(InputModel):
 class ListItemUpdate(InputModel):
     version: int = Field(ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=300)
-    quantity: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=4)
+    quantity: ItemQuantity | None = None
     unit: str | None = Field(default=None, min_length=1, max_length=40)
     checked: bool | None = None
     position: int | None = Field(default=None, ge=0, le=2147483647)
@@ -206,6 +227,7 @@ class PlanningListResponse(OutputModel):
     kind: Literal["shopping", "custom"]
     is_system: bool
     is_editable: bool
+    pinned: bool
     item_count: int
     completed_count: int
     version: int
@@ -224,6 +246,10 @@ class ListItemResponse(OutputModel):
     version: int
     created_at: datetime
     updated_at: datetime
+
+    @field_serializer("quantity", when_used="json")
+    def serialize_quantity(self, quantity: Decimal | None) -> str | None:
+        return format(quantity.normalize(), "f") if quantity is not None else None
 
 
 class PlanningListCollectionResponse(OutputModel):

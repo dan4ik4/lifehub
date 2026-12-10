@@ -5201,6 +5201,167 @@
         }
       }
     },
+    "/api/v1/planning/lists/{list_id}/placement": {
+      "patch": {
+        "tags": [
+          "Planning"
+        ],
+        "summary": "Place List",
+        "operationId": "place_list_api_v1_planning_lists__list_id__placement_patch",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "List Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanningListPin"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PlanningListMove"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningListCollectionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Locked"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/v1/planning/lists/{list_id}/items": {
       "get": {
         "tags": [
@@ -5395,7 +5556,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ListItemCreate-Input"
+                "$ref": "#/components/schemas/ListItemCreate"
               }
             }
           }
@@ -33536,7 +33697,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ListItemCreate-Output"
+              "$ref": "#/components/schemas/ListItemCreate"
             },
             "type": "array",
             "maxItems": 100,
@@ -33631,7 +33792,7 @@
         ],
         "title": "ListItemCollectionResponse"
       },
-      "ListItemCreate-Input": {
+      "ListItemCreate": {
         "properties": {
           "title": {
             "type": "string",
@@ -33640,73 +33801,11 @@
             "title": "Title"
           },
           "quantity": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,15}0*$)\\d{0,10}\\.\\d{0,4}0*$)"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quantity"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          },
-          "checked": {
-            "type": "boolean",
-            "title": "Checked",
-            "default": false
-          },
-          "position": {
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 2147483647.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Position"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "title": "ListItemCreate"
-      },
-      "ListItemCreate-Output": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Title"
-          },
-          "quantity": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,15}0*$)\\d{0,10}\\.\\d{0,4}0*$)"
+                "maximum": 9999999999.0,
+                "exclusiveMinimum": 0.0
               },
               {
                 "type": "null"
@@ -33772,8 +33871,7 @@
           "quantity": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -33853,12 +33951,9 @@
           "quantity": {
             "anyOf": [
               {
-                "type": "number",
+                "type": "integer",
+                "maximum": 9999999999.0,
                 "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,15}0*$)\\d{0,10}\\.\\d{0,4}0*$)"
               },
               {
                 "type": "null"
@@ -33915,7 +34010,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ListItemCreate-Input"
+              "$ref": "#/components/schemas/ListItemCreate"
             },
             "type": "array",
             "maxItems": 100,
@@ -33939,7 +34034,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/ListItemCreate-Output"
+              "$ref": "#/components/schemas/ListItemCreate"
             },
             "type": "array",
             "maxItems": 100,
@@ -34915,6 +35010,40 @@
         ],
         "title": "PlanningListCreate"
       },
+      "PlanningListMove": {
+        "properties": {
+          "target_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Id"
+          },
+          "before": {
+            "type": "boolean",
+            "title": "Before"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_id",
+          "before"
+        ],
+        "title": "PlanningListMove"
+      },
+      "PlanningListPin": {
+        "properties": {
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pinned"
+        ],
+        "title": "PlanningListPin"
+      },
       "PlanningListResponse": {
         "properties": {
           "id": {
@@ -34941,6 +35070,10 @@
           "is_editable": {
             "type": "boolean",
             "title": "Is Editable"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
           },
           "item_count": {
             "type": "integer",
@@ -34972,6 +35105,7 @@
           "kind",
           "is_system",
           "is_editable",
+          "pinned",
           "item_count",
           "completed_count",
           "version",

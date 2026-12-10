@@ -2057,5 +2057,12 @@
   "Не удалось сверить с выпиской: {0}": "Could not verify against the statement: {0}",
   "{0}: поступления {1}, расходы {2}": "{0}: income {1}, expenses {2}",
   "Последние импорты": "Recent imports",
-  "Открыть операции": "Open transactions"
+  "Открыть операции": "Open transactions",
+  "Действия списка: {0}": "List actions: {0}",
+  "Закрепить список": "Pin list",
+  "Открепить список": "Unpin list",
+  "Переместить выше": "Move up",
+  "Переместить ниже": "Move down",
+  "Списки можно перемещать внутри одной группы закрепления.": "Drag lists within the pinned or unpinned group.",
+  "Введите целое число от 1 до 9 999 999 999.": "Enter a whole number from 1 to 9,999,999,999."
 }

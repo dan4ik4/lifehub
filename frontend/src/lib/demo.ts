@@ -1,6 +1,7 @@
 import { RRule } from 'rrule';
 import type { AuthSession, CalendarEvent, CalendarRange, ListItem, PlanningList, Recurrence, Reminder, Task, TaskOccurrence, User } from './types';
 import type { ApiOptions } from './api';
+import { listIsPinned } from './workspace';
 
 export class DemoError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -232,13 +233,13 @@ function eventDraft(body: Body, user: User, previous?: CalendarEvent): CalendarE
 }
 
 function makeList(name: string, system = false): PlanningList {
-  return { id: id(), name, kind: system ? 'shopping' : 'custom', is_system: system, is_editable: true, item_count: 0, completed_count: 0, version: 1, created_at: now(), updated_at: now() };
+  return { id: id(), name, kind: system ? 'shopping' : 'custom', is_system: system, is_editable: true, pinned: system, item_count: 0, completed_count: 0, version: 1, created_at: now(), updated_at: now() };
 }
 
 function itemDraft(listId: string, body: Body, position: number, previous?: ListItem): ListItem {
   const merged: Body = { ...previous, ...body };
   const quantity = merged.quantity == null ? null : Number(merged.quantity);
-  if (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0 || quantity >= 1e10 || Math.abs(quantity * 10000 - Math.round(quantity * 10000)) > 1e-4)) invalid('Количество должно быть положительным числом, не больше четырёх знаков после запятой.');
+  if ('quantity' in body && quantity !== null && (typeof body.quantity === 'boolean' || !Number.isInteger(quantity) || quantity < 1 || quantity > 9_999_999_999)) invalid('Введите целое число от 1 до 9 999 999 999.');
   const order = merged.position == null ? position : Number(merged.position);
   if (!Number.isInteger(order) || order < 0 || order > 2147483647) invalid('Некорректный порядок пункта.');
   return {
@@ -501,8 +502,36 @@ function route(data: DemoState, path: string, method: string, body: Body, params
     }
   }
   if (path === '/planning/lists') {
-    if (method === 'GET') return { items: data.lists.map(item => listResponse(item, data)) };
+    if (method === 'GET') return { items: data.lists.slice().sort((a,b)=>Number(listIsPinned(b))-Number(listIsPinned(a))).map(item => listResponse(item, data)) };
     if (method === 'POST') { onlyFields(body, ['name']); const list = makeList(textValue(body.name, 'Название списка', 100)); data.lists.push(list); return list; }
+  }
+  const placement=path.match(/^\/planning\/lists\/([^/]+)\/placement$/);
+  if(placement&&method==='PATCH'){
+    const list=data.lists.find(item=>item.id===placement[1])??missing();
+    const ordered=data.lists.slice().sort((a,b)=>Number(listIsPinned(b))-Number(listIsPinned(a)));
+    if('pinned' in body){
+      onlyFields(body,['pinned']);
+      const pinned=booleanValue(body.pinned,false);
+      if(pinned!==listIsPinned(list)){
+        ordered.splice(ordered.indexOf(list),1);
+        list.pinned=pinned;
+        const index=pinned?0:ordered.filter(listIsPinned).length;
+        ordered.splice(index,0,list);
+        touch(list);
+      }
+    }else{
+      onlyFields(body,['target_id','before']);
+      const target=ordered.find(item=>item.id===body.target_id)??missing();
+      const before=booleanValue(body.before,true);
+      if(listIsPinned(target)!==listIsPinned(list))fail(409,'list_pin_group','Списки можно перемещать внутри одной группы закрепления.');
+      if(target!==list){
+        ordered.splice(ordered.indexOf(list),1);
+        ordered.splice(ordered.indexOf(target)+Number(!before),0,list);
+        touch(list);
+      }
+    }
+    data.lists=ordered;
+    return {items:ordered.map(item=>listResponse(item,data))};
   }
   const listMatch = path.match(/^\/planning\/lists\/([^/]+)(?:\/items(?:\/([^/]+))?)?$/);
   if (listMatch) {

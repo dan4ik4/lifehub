@@ -2061,5 +2061,12 @@
   "Не удалось сверить с выпиской: {0}": "Nie udało się zweryfikować z wyciągiem: {0}",
   "{0}: поступления {1}, расходы {2}": "{0}: wpływy {1}, wydatki {2}",
   "Последние импорты": "Ostatnie importy",
-  "Открыть операции": "Otwórz operacje"
+  "Открыть операции": "Otwórz operacje",
+  "Действия списка: {0}": "Opcje listy: {0}",
+  "Закрепить список": "Przypnij listę",
+  "Открепить список": "Odepnij listę",
+  "Переместить выше": "Przenieś wyżej",
+  "Переместить ниже": "Przenieś niżej",
+  "Списки можно перемещать внутри одной группы закрепления.": "Listy można przesuwać w obrębie grupy przypiętych lub nieprzypiętych.",
+  "Введите целое число от 1 до 9 999 999 999.": "Wpisz liczbę całkowitą od 1 do 9 999 999 999."
 }

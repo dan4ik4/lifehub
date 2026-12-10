@@ -128,12 +128,25 @@ describe('lists and local profile', () => {
     const shopping = lists.items.find(item => item.is_system)!;
     await expect(call(`/planning/lists/${shopping.id}`, { method: 'DELETE' })).rejects.toMatchObject({ code: 'system_list_locked' });
     await expect(call(`/planning/lists/${shopping.id}`, { method: 'PATCH', body: { name: 'Другое имя' } })).rejects.toMatchObject({ code: 'system_list_locked' });
-    const item = await post<ListItem>(`/planning/lists/${shopping.id}/items`, { title: 'Кофе', quantity: 0.25, unit: 'кг' });
-    expect(item.quantity).toBe('0.25');
+    await expect(post(`/planning/lists/${shopping.id}/items`, { title: 'Кофе', quantity: 0.25 })).rejects.toMatchObject({ status: 422 });
+    const item = await post<ListItem>(`/planning/lists/${shopping.id}/items`, { title: 'Кофе', quantity: 250, unit: 'г' });
+    expect(item.quantity).toBe('250');
     await call(`/planning/lists/${shopping.id}/items/${item.id}`, { method: 'PATCH', body: { version: 1, checked: true } });
     const updated = await call<PlanningList>(`/planning/lists/${shopping.id}`);
     expect(updated.item_count).toBe(shopping.item_count + 1);
     expect(updated.completed_count).toBe(shopping.completed_count + 1);
+  });
+
+  it('saves list order and pins in demo mode', async () => {
+    const first = await post<PlanningList>('/planning/lists', { name: 'Один' });
+    const second = await post<PlanningList>('/planning/lists', { name: 'Два' });
+    const move = (body: object) => call(`/planning/lists/${second.id}/placement`, { method: 'PATCH', body });
+    await move({ target_id: first.id, before: true });
+    const ordered = await call<Page<PlanningList>>('/planning/lists');
+    expect(ordered.items.slice(-2).map(item=>item.id)).toEqual([second.id,first.id]);
+    await move({ pinned: true });
+    const pinned = await call<Page<PlanningList>>('/planning/lists');
+    expect(pinned.items[0]).toMatchObject({id:second.id,pinned:true});
   });
 
   it('supports paginated list items and atomic bulk additions', async () => {

@@ -4,7 +4,7 @@ import type {IconName} from '../product/results/shared';
 import {healthRoutes,HIcon} from '../product/health/shared';
 import type {HealthIconName} from '../product/health/shared';
 import { financeGroup } from '../product/financeNavigation';
-import { listDisplayName } from '../lib/workspace';
+import { listDisplayName, listIsPinned } from '../lib/workspace';
 import {useEffect, useRef, useState} from 'react';
 import {
   Activity, Apple, BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, Clock3,
@@ -41,9 +41,9 @@ const moduleLinks:Record<string,[string,string,LucideIcon][]> = {
 const resultsRailIcons:Record<string,IconName & HealthIconName>={home:'home',plans:'calendar',habits:'target',health:'heart',finance:'wallet',books:'book',insights:'sparkles'};
 const resultsTabIcons:Record<string,IconName>={'/modules/insights':'sun','/modules/insights/links':'sparkles','/modules/insights/archive':'clock'};
 
-export function Navigation({user,path,navigate,onSettings,onConnections,onSearch,lists=[],context,resultsNewCount=0,healthBadges}: {
+export function Navigation({user,path,navigate,onSettings,onConnections,onSearch,planningLists,context,resultsNewCount=0,healthBadges}: {
   user:User; path:string; navigate:(path:string)=>void; onSettings:()=>void; onConnections?:()=>void;
-  onSearch?:()=>void; lists?:PlanningList[]; context?:ReactNode; resultsNewCount?:number;
+  onSearch?:()=>void; planningLists?:ReactNode; context?:ReactNode; resultsNewCount?:number;
   healthBadges?:Record<string,string|undefined>;
 }) {
   const [open,setOpen]=useState(false);
@@ -63,7 +63,7 @@ export function Navigation({user,path,navigate,onSettings,onConnections,onSearch
     const pro=user.plan==='pro'||(user.plan==='trial'&&Date.parse(user.trial_ends??'')>Date.now());
     const controller=new AbortController(),signal=controller.signal;
     if(pro||user.free_modules.includes('planning')){
-      api<{items:PlanningList[]}>('/planning/lists',{signal}).then(data=>{if(!signal.aborted)setHomeLists(data.items.slice(0,3));}).catch(()=>{});
+      api<{items:PlanningList[]}>('/planning/lists',{signal}).then(data=>{if(!signal.aborted)setHomeLists(data.items.filter(listIsPinned));}).catch(()=>{});
       api<CalendarRange>('/planning/calendar?'+new URLSearchParams({from:startOfDay(start,user.timezone),to:startOfDay(shiftDay(start,3),user.timezone),timezone:user.timezone}),{signal})
         .then(data=>{if(!signal.aborted)setUpcoming(Array.from({length:3},(_,i)=>{
           const day=shiftDay(start,i),count=data.events.filter(event=>dateKey(event.start_at,event.all_day?event.timezone:user.timezone)===day).length;
@@ -134,11 +134,7 @@ export function Navigation({user,path,navigate,onSettings,onConnections,onSearch
           <strong>{dayLabel(day,{weekday:'short',day:'numeric'})}</strong><small>{title}</small>
         </button>)}
       </details>}
-      {active.id==='plans' && lists.length>0 && <section className="life-context-pins"><h2>{t("Мои списки")}</h2>
-        {lists.map(list=><button key={list.id} onClick={()=>go('/planning/lists?list='+encodeURIComponent(list.id))}>
-          <i/>{listDisplayName(list)}<small>{list.item_count}</small>
-        </button>)}
-      </section>}
+      {active.id==='plans'&&planningLists}
       {context}
     </aside>
     <nav className="hub-mobile-nav life-tab-bar" aria-label={t("Мобильная навигация")}>
