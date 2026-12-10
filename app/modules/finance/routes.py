@@ -1,5 +1,7 @@
+import re
+from collections import defaultdict
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query
@@ -13,6 +15,7 @@ from app.core.resource_api import add_resource
 from app.modules.auth.dependencies import get_current_user
 from app.modules.planning.dependencies import EntitlementService
 from app.modules.finance.models import Transaction, Budget, Subscription, Savings, FinancialGoal, Debt, DebtPayment
+from app.modules.finance.recurring import next_payment
 from app.modules.finance.review import invalidate as invalidate_review
 from app.modules.finance.schemas import (
     TransactionInput,
@@ -110,8 +113,14 @@ def transaction_history(
     if kind:
         query = query.where(Transaction.kind == kind)
     if q and q.strip():
-        pattern = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        query = query.where(Transaction.title.ilike(pattern, escape="\\") | Transaction.category.ilike(pattern, escape="\\"))
+        value = q.strip()
+        threshold = re.fullmatch(r"([<>])\s*(\d{1,14}(?:[.,]\d{1,2})?)", value, re.ASCII)
+        if threshold:
+            amount = Decimal(threshold[2].replace(",", "."))
+            query = query.where(Transaction.amount > amount if threshold[1] == ">" else Transaction.amount < amount)
+        else:
+            pattern = "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            query = query.where(Transaction.title.ilike(pattern, escape="\\") | Transaction.category.ilike(pattern, escape="\\"))
     rows = db.scalars(query.order_by(Transaction.day.desc(), Transaction.created_at.desc(), Transaction.id)
         .offset(offset).limit(limit + 1)).all()
     return {"items": [record(row) for row in rows[:limit]], "has_more": len(rows) > limit}
@@ -140,12 +149,13 @@ def copy_budgets(body: BudgetCopy, user=Depends(member), db=Depends(get_db)):
 def overview(
     month: str = Query(pattern=r"^[1-8][0-9]{3}-(0[1-9]|1[0-2])$"),
     currency: str = Query(pattern=r"^[A-Z]{3}$"),
+    dashboard: bool = False,
     user=Depends(member),
     db=Depends(get_db),
 ):
     start = date.fromisoformat(month + "-01")
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
-    rows = db.execute(
+    query = (
         select(Transaction.kind, Transaction.category, func.sum(Transaction.amount))
         .where(
             Transaction.user_id == user.id,
@@ -155,17 +165,31 @@ def overview(
             Transaction.day < end,
         )
         .group_by(Transaction.kind, Transaction.category)
-    ).all()
-    income = sum((v for kind, c, v in rows if kind == "income"), Decimal(0))
-    expense = sum((v for kind, c, v in rows if kind == "expense"), Decimal(0))
+    )
+    totals = defaultdict(Decimal)
+    spent = defaultdict(Decimal)
+    days = defaultdict(lambda: {"balance": Decimal(0), "expense": Decimal(0)})
+    if dashboard:
+        query = query.add_columns(Transaction.day).group_by(Transaction.day)
+    for kind, category, value, *day in db.execute(query):
+        totals[kind] += value
+        if kind == "expense":
+            spent[category] += value
+        if day:
+            daily = days[day[0]]
+            daily["balance"] += value if kind == "income" else -value
+            if kind == "expense":
+                daily["expense"] += value
     result = {
         "month": month,
         "currency": currency,
-        "income": income,
-        "expense": expense,
-        "balance": income - expense,
-        "categories": [{"category": c, "amount": v} for kind, c, v in rows if kind == "expense"],
+        "income": totals["income"],
+        "expense": totals["expense"],
+        "balance": totals["income"] - totals["expense"],
+        "categories": [{"category": category, "amount": value} for category, value in spent.items()],
     }
+    if dashboard:
+        result["days"] = [{"day": day, **values} for day, values in sorted(days.items())]
     if EntitlementService.is_pro(user):
         budgets = db.scalars(
             select(Budget).where(
@@ -175,7 +199,6 @@ def overview(
                 Budget.currency == currency,
             )
         ).all()
-        spent = {c: v for kind, c, v in rows if kind == "expense"}
         result["budgets"] = [
             {
                 **record(b),
@@ -185,6 +208,14 @@ def overview(
             }
             for b in budgets
         ]
+        if dashboard:
+            current_day = today(user)
+            if budgets and start <= current_day < end:
+                remaining = sum((budget.amount - spent[budget.category] for budget in budgets), Decimal(0))
+                result["budget_per_day"] = (max(Decimal(0), remaining) / (end - current_day).days).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP,
+                )
+            result["subscriptions"] = subscription_dashboard(db, user, currency, current_day)
         savings = db.scalar(
             select(func.coalesce(func.sum(Savings.amount), 0)).where(
                 Savings.user_id == user.id, Savings.deleted_at.is_(None), Savings.currency == currency
@@ -204,6 +235,27 @@ def overview(
             net += (debt.amount - paid) * (1 if debt.direction == "owed_to_me" else -1)
         result["net_worth"] = net
     return jsonable_encoder(result, custom_encoder={Decimal: str})
+
+
+def subscription_dashboard(db, user, currency, day):
+    subscriptions = db.scalars(select(Subscription).where(
+        Subscription.user_id == user.id, Subscription.deleted_at.is_(None), Subscription.currency == currency,
+    )).all()
+    # Annualize first so weekly and yearly charges use the same monthly basis.
+    periods_per_year = {"weekly": 52, "monthly": 12, "yearly": 1}
+    annual_costs = [subscription.amount * periods_per_year[subscription.period] for subscription in subscriptions]
+    scheduled = sorted((next_payment(item, day), item.title, item.id, item.amount) for item in subscriptions)
+    upcoming = [payment for payment in scheduled if payment[0] < day + timedelta(days=7)]
+    return {
+        "count": len(subscriptions),
+        "monthly_total": (sum(annual_costs, Decimal(0)) / 12).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+        "monthly_costs": [(cost / 12).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                          for cost in sorted(annual_costs, reverse=True)[:5]],
+        "next_due": scheduled[0][0] if scheduled else None,
+        "upcoming_total": sum((amount for _, _, _, amount in upcoming), Decimal(0)),
+        "upcoming": [{"day": date, "title": title, "id": item_id, "amount": amount}
+                     for date, title, item_id, amount in upcoming[:4]],
+    }
 
 
 @router.post("/debts/{debt_id}/payments", status_code=201)
@@ -289,7 +341,6 @@ for path, model, schema, paid, validator in [
     def serialize(item, user):
         result = record(item)
         if isinstance(item, Subscription):
-            from app.modules.finance.recurring import next_payment
 
             result["next_due"] = next_payment(item, today(user))
         if isinstance(item, FinancialGoal):

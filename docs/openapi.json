@@ -18880,6 +18880,16 @@
               "pattern": "^[A-Z]{3}$",
               "title": "Currency"
             }
+          },
+          {
+            "name": "dashboard",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Dashboard"
+            }
           }
         ],
         "responses": {

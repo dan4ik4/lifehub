@@ -7,7 +7,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import func, select
 from app.core.errors import AppError
-from app.modules.finance import analytics
+from app.modules.finance import analytics, routes
 from app.modules.finance.models import Transaction, Budget, Subscription
 from app.modules.finance.analysis_models import FinanceReview
 from app.modules.finance.review import FactSelection, generate
@@ -88,6 +88,53 @@ def test_category_history_filters_and_pages_owned_transactions(client, db, make_
         page = response.json()
         assert [row['id'] for row in page['items']] == [str(expected.id)]
         assert page['has_more'] is has_more
+    for query, expected in [('>9,99', [str(first.id)]), ('>10', []), ('<10.01', [str(first.id)]), ('merchant', [str(first.id)])]:
+        response = client.get(path, headers=auth_headers(user), params={**params, 'q': query})
+        assert [row['id'] for row in response.json()['items']] == expected
+
+
+def test_finance_dashboard_distinguishes_empty_periods_and_calculates_real_totals(client, db, make_user, auth_headers, monkeypatch):
+    monkeypatch.setattr(routes, 'utcnow', lambda: NOW)
+    user = make_user()
+    other = make_user()
+    headers = auth_headers(user)
+    path = '/api/v1/finance/overview'
+    params = {'month': '2026-11', 'currency': 'PLN', 'dashboard': True}
+    empty = client.get(path, headers=headers, params=params).json()
+    assert empty['days'] == [] and empty['categories'] == []
+    assert empty['subscriptions']['upcoming'] == []
+    assert 'budget_per_day' not in empty
+    add(db, user, '2026-11-18', '25.50')
+    add(db, user, '2026-11-18', '100', 'income')
+    add(db, user, '2026-11-17', '12')
+    add(db, user, '2026-11-17', '111', currency='EUR')
+    add(db, other, '2026-11-18', '9999')
+    db.add(Budget(user_id=user.id, month='2026-11', currency='PLN', category='food', amount=Decimal('100')))
+    for account, currency, period, amount, due in [
+        (user, 'PLN', 'weekly', '3', 18), (user, 'PLN', 'yearly', '120', 29),
+        (user, 'EUR', 'monthly', '100', 18), (other, 'PLN', 'monthly', '100', 18),
+    ]:
+        db.add(Subscription(user_id=account.id, title=period, currency=currency, period=period,
+                            amount=Decimal(amount), next_payment=date(2026, 11, due)))
+    db.commit()
+    data = client.get(path, headers=headers, params=params).json()
+    assert data['balance'] == '62.50' and data['budget_per_day'] == '4.81'
+    assert data['days'] == [
+        {'day': '2026-11-17', 'expense': '12.00', 'balance': '-12.00'},
+        {'day': '2026-11-18', 'expense': '25.50', 'balance': '74.50'},
+    ]
+    assert data['categories'] == [{'category': 'food', 'amount': '37.50'}]
+    assert data['subscriptions']['count'] == 2
+    assert data['subscriptions']['monthly_total'] == '23.00'
+    assert data['subscriptions']['upcoming_total'] == '3.00'
+    assert [payment['title'] for payment in data['subscriptions']['upcoming']] == ['weekly']
+
+    user.plan = 'free'
+    user.free_modules = ['finance', 'planning', 'health']
+    db.commit()
+    free = client.get(path, headers=headers, params=params).json()
+    assert free['days'] == data['days']
+    assert 'subscriptions' not in free and 'budget_per_day' not in free
 
 
 def test_exact_month_facts_and_explicit_conditional_forecast(client, app, db, make_user, auth_headers):

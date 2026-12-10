@@ -1,7 +1,5 @@
 import {currencyCodes} from "./schema";
 import { t } from '../lib/language';
-import {OverviewWidgets,WidgetGroup} from '../components/OverviewWidgets';
-import {LifeCard,LifeLink} from '../components/LifeCard';
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowRight, Check, Clock3, LoaderCircle, RefreshCw, Wallet } from "lucide-react";
@@ -21,20 +19,18 @@ type FinanceSnapshot = {
   categories:{category:string;amount:string}[];
   budgets?:Row[];
 };
-export function FinanceOverview({user,revision,preferences,onSelect,onCategory,analysis=false,home=false,goto}: {
+export function FinanceOverview({user,revision,preferences,onSelect,onCategory,analysis=false}: {
   user:User;
   revision:unknown;
   preferences:URLSearchParams;
   onSelect:(params:URLSearchParams)=>void;
   onCategory:(params:URLSearchParams)=>void;
-  analysis?:boolean;home?:boolean;goto?:(path:string)=>void;
+  analysis?:boolean;
 }) {
   const currency = /^[A-Z]{3}$/.test(preferences.get('currency')??'') ? preferences.get('currency')! : 'PLN';
   const month = /^[1-8]\d{3}-(0[1-9]|1[0-2])$/.test(preferences.get('month')??'') ? preferences.get('month')! : todayKey(user.timezone).slice(0,7);
   const [data,setData] = useState<FinanceSnapshot|null>(null);
   const [error,setError] = useState('');
-  const [upcoming,setUpcoming]=useState<Row[]|null>(null);
-  const [paymentError,setPaymentError]=useState("");
   const [reload,setReload] = useState(0);
   useEffect(() => {
     if (analysis) return;
@@ -48,25 +44,7 @@ export function FinanceOverview({user,revision,preferences,onSelect,onCategory,a
     });
     return () => controller.abort();
   }, [month,currency,revision,reload,user.id,analysis]);
-  const pro=isPro(user), today=todayKey(user.timezone);
-  useEffect(()=>{
-    if(!home||!pro)return;
-    const controller=new AbortController();
-    setPaymentError('');
-    setUpcoming(null);
-    async function loadPayments() {
-      const subscriptions: Row[] = [];
-      for (let offset=0; ; offset+=100) {
-        const page = await api<{items:Row[];has_more:boolean}>('/finance/subscriptions?limit=100&offset='+offset,{signal:controller.signal});
-        subscriptions.push(...page.items);
-        if (!page.has_more) break;
-      }
-      if(!controller.signal.aborted)setUpcoming(subscriptions.filter(row=>row.currency===currency&&row.active!==false&&String(row.next_due??row.next_payment)>=today)
-        .sort((a,b)=>String(a.next_due??a.next_payment).localeCompare(String(b.next_due??b.next_payment))).slice(0,4));
-    }
-    void loadPayments().catch(cause=>{if(!controller.signal.aborted)setPaymentError(errorMessage(cause));});
-    return ()=>controller.abort();
-  },[home,pro,today,currency,revision,reload]);
+  const pro=isPro(user);
   const select = (name:string,value:string) => {
     const next = new URLSearchParams({month,currency});
     next.set(name,value);
@@ -74,11 +52,10 @@ export function FinanceOverview({user,revision,preferences,onSelect,onCategory,a
   };
   const categories = [...(data?.categories??[])].sort((a,b) => Number(b.amount)-Number(a.amount));
   const largest = Number(categories[0]?.amount??1);
-  const displayCurrency=currency==='PLN'?'zł':currency;
-  return <section className={'finance-overview'+(home?' life-finance-overview':'')} aria-label={t("Сводка финансов")}>
+  return <section className="finance-overview" aria-label={t("Сводка финансов")}>
     <div className="overview-controls">
-      {!home && <label>{t("Месяц")} <input type="month" value={month} max={analysis?todayKey(user.timezone).slice(0,7):undefined}
-        onChange={event => {if (event.target.value) select('month',event.target.value);}}/></label>}
+      <label>{t("Месяц")} <input type="month" value={month} max={analysis?todayKey(user.timezone).slice(0,7):undefined}
+        onChange={event => {if (event.target.value) select('month',event.target.value);}}/></label>
       <label>{t("Валюта")} <select value={currency} onChange={event => select('currency',event.target.value)}>
         {currencyCodes(currency).map(code => <option key={code}>{code}</option>)}
       </select></label>
@@ -87,33 +64,7 @@ export function FinanceOverview({user,revision,preferences,onSelect,onCategory,a
       : error ? <p className="product-error" role="alert">{error}<button className="text-button" onClick={() => setReload(value=>value+1)}>{t("Повторить")}</button></p>
       : !data ? <p className="product-loading" role="status">{t("Загружаем сводку…")}</p>
       : <>
-        {home?<OverviewWidgets account={user.id} page="finance" groups={[
-          {id:'totals',title:t("Показатели"),widgets:{balance:t("Разница доходов и расходов"),income:t("Доходы"),expense:t("Расходы")}},
-          {id:'panels',title:t("Подробный обзор"),widgets:pro?
-            {categories:t("Куда ушли деньги"),upcoming:t("Ближайшие платежи"),forecast:t("Прогноз до конца месяца")}:
-            {categories:t("Куда ушли деньги")}},
-        ]}><div className="life-finance-totals"><WidgetGroup name="totals">
-          <LifeCard key="balance" className="life-finance-balance"><small>{t("Разница доходов и расходов")}</small><strong>{Number(data.balance)>0?'+':''}{amount(data.balance)} <span>{displayCurrency}</span></strong>
-          </LifeCard>
-          <LifeCard key="income" className="life-finance-number"><h3>{t("Доходы")}</h3><strong>{amount(data.income)} <small>{displayCurrency}</small></strong></LifeCard>
-          <LifeCard key="expense" className="life-finance-number"><h3>{t("Расходы")}</h3><strong>{amount(data.expense)} <small>{displayCurrency}</small></strong></LifeCard>
-        </WidgetGroup></div><div className="life-finance-panels overview-widget-panels"><WidgetGroup name="panels">
-          <LifeCard key="categories" className="life-finance-categories"><header className="life-card-head"><div><h3>{t("Куда ушли деньги")}</h3></div>
-            {pro&&<LifeLink action={()=>goto?.('/modules/finance/budgets?'+new URLSearchParams({month,currency}))}>{t("Бюджеты")}</LifeLink>}</header>
-            {categories.length>0?<><div className="life-spend-stack" aria-hidden="true">{categories.map(({category,amount},index)=><i key={category} style={{flex:Number(amount),background:['#89600e','#484f94','#895934','#245447','#b59347'][index%5]}}/>)}</div>
-              <div className="hub-categories">{categories.map(({category,amount:total},index)=>{
-                const budget=data.budgets?.find(row=>row.category===category);
-                const max=budget?Number(budget.amount):largest,pct=max?100*Number(total)/max:0;
-                return <button key={category} onClick={()=>onCategory(new URLSearchParams({month,currency,category,kind:'expense'}))}>
-                  <span>{categoryLabels[category]??category}</span><strong>{amount(total)} {displayCurrency}{budget?<small> / {amount(budget.amount)}</small>:null}</strong>
-                  <span className="hub-category-bar"><i style={{width:Math.min(100,pct)+'%',background:pct>100?'#b74832':['#89600e','#484f94','#895934','#245447'][index%4]}}/></span>
-                </button>;
-              })}</div></>:<p>{t("Расходы за этот месяц пока не записаны.")}</p>}
-          </LifeCard>
-          {pro&&<LifeCard key="upcoming"><header className="life-card-head"><h3>{t("Ближайшие платежи")}</h3><LifeLink action={()=>goto?.('/modules/finance/subscriptions')}>{t("Подписки")}</LifeLink></header>
-            {paymentError?<p role="alert">{paymentError} <button className="text-button" onClick={()=>setReload(value=>value+1)}>{t("Повторить")}</button></p>:upcoming===null?<p role="status">{t("Загрузка…")}</p>:upcoming.length?upcoming.map(row=><button className="life-payment" key={row.id} onClick={()=>goto?.('/modules/finance/subscriptions/'+row.id)}><i>{String(row.title).slice(0,1)}</i><span>{String(row.title)}<small>{dateLabel(row.next_due??row.next_payment)}</small></span><strong>{amount(row.amount)} {displayCurrency}</strong></button>):<p>{t("Ближайших платежей пока нет.")}</p>}</LifeCard>}
-          {pro&&<LifeCard key="forecast"><h3>{t("Прогноз до конца месяца")}</h3><p>{t("Откройте аналитику и укажите период полного учёта.")}</p><LifeLink action={()=>goto?.('/modules/finance/analysis?'+new URLSearchParams({month,currency}))}>{t("Открыть аналитику")}</LifeLink></LifeCard>}
-        </WidgetGroup></div></OverviewWidgets>:<>        <div className="finance-totals">
+        <div className="finance-totals">
           {([['expense',t("Расходы")],['income',t("Доходы")],['balance',t("Разница")]] as const).map(([key,label]) => <div key={key}>
             <small>{label}</small><strong>{amount(data[key])} <span>{currency}</span></strong>
           </div>)}
@@ -135,7 +86,6 @@ export function FinanceOverview({user,revision,preferences,onSelect,onCategory,a
             <small>{amount(b.spent)} / {amount(b.amount)} {currency}</small>
           </button>)}</div>
         </details>}
-</>}
       </>}
   </section>;
 }
@@ -145,6 +95,7 @@ export function RecordDetail({
   user,
   onClose,
   onEdit,
+  onDelete,
   notify,
 }: {
   section: Section;
@@ -152,6 +103,7 @@ export function RecordDetail({
   user: User;
   onClose: () => void;
   onEdit?: () => void;
+  onDelete?: () => void;
   notify: Notify;
 }) {
   const [item, setItem] = useState(initial),
@@ -469,7 +421,10 @@ export function RecordDetail({
           </>
         )}
       </div>
-      {onEdit && <footer className="modal-footer"><button type="button" className="button primary" disabled={busy} onClick={onEdit}>{t("Изменить запись")}</button></footer>}
+      {(onEdit || onDelete) && <footer className="modal-footer">
+        {onDelete && <button type="button" className="button secondary" disabled={busy} onClick={onDelete}>{t("Удалить")}</button>}
+        {onEdit && <button type="button" className="button primary" disabled={busy} onClick={onEdit}>{t("Изменить запись")}</button>}
+      </footer>}
     </Modal>
   );
 }

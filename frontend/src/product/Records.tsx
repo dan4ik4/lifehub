@@ -6,7 +6,7 @@ import { WorkoutActivity } from './HealthOverview';
 import { CsvImportDialog } from '../components/CsvImport';
 import { displayWeight, weightLabel } from './weight';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, LoaderCircle, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
 import { api, errorMessage, invalidateSharedReads } from '../lib/api';
 import { dayLabel, shiftMonth, todayKey } from '../lib/dates';
 import type { User, Notify } from '../lib/types';
@@ -14,6 +14,7 @@ import { ConfirmDialog, EmptyState } from '../components/ui';
 import { bodyFor } from './schema';
 import type { Row, Section } from './schema';
 import { FinanceOverview, RecordDetail } from './details';
+import { FinanceCurrency, FinanceDashboard } from './FinanceDashboard';
 import { HealthChart, BookStats, SmartGuide, WeightTarget, NutritionBalance, DiaryCalendar } from './Extras';
 import { isPro, text, dateLabel, amount, Progress } from './recordPresentation';
 import { RecordEditor } from './RecordEditor';
@@ -21,6 +22,7 @@ import { BookCatalog as Catalog } from './BookCatalog';
 
 function useRows(path: string) {
   const [rows, setRows] = useState<Row[]>([]),
+    [loadedPath, setLoadedPath] = useState(''),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [more, setMore] = useState(false),
@@ -45,6 +47,7 @@ function useRows(path: string) {
         );
         if (mounted.current && seq === sequence.current) {
           setRows((old) => (offset ? [...old, ...result.items] : result.items));
+          setLoadedPath(path);
           setMore(result.has_more);
         }
       } catch (e) {
@@ -69,7 +72,7 @@ function useRows(path: string) {
       window.removeEventListener("lifehub:data-changed", focus);
     };
   }, [load]);
-  return { rows, loading, error, more, busy, load };
+  return { rows, loadedPath, loading, error, more, busy, load };
 }
 export function Records({
   section: s,
@@ -113,11 +116,24 @@ export function Records({
   const [linkError,setLinkError] = useState('');
   const pro = isPro(user);
   const saveFilter = (next:URLSearchParams) => navigate(route+(next.size?'?'+next:''));
-  const showDetail = (row:Pick<Row, 'id'>) => navigate(route+'/'+row.id+(search?'?'+search:''));
+  const saveFinanceFilter = (next: URLSearchParams) => navigate('/modules/finance?' + next);
+  const showDetail = (row:Pick<Row, 'id'>) => navigate((financeHome ? '/modules/finance/overview' : route)+'/'+row.id+(search?'?'+search:''));
   const closeDetail = () => {
     setDetail(null);
-    navigate(route+(search?'?'+search:''));
+    navigate((financeHome ? '/modules/finance' : route)+(search?'?'+search:''));
   };
+  useEffect(() => {
+    if (!financeHome) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'f' || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+          document.querySelector('dialog[open]') || (event.target instanceof HTMLElement &&
+            (event.target.isContentEditable || event.target.matches('input,textarea,select')))) return;
+      event.preventDefault();
+      setEditor({currency});
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [currency, financeHome]);
   useEffect(() => {
     setLinkError('');
     setDetail(null);
@@ -164,16 +180,17 @@ export function Records({
     }
   }
   return (
-    <section className={'product-section life-section-'+s.key}>
-      <div className="section-toolbar life-record-heading">
+    <section className={'product-section life-section-'+s.key+(financeHome ? ' finance-home' : '')}>
+      <div className={'section-toolbar life-record-heading'+(financeHome ? ' finance-home-heading' : '')}>
         <div><span className="life-page-eyebrow">{route.includes('/health/')?t("Здоровье"):route.includes('/finance/')?t("Финансы"):t("Книги и дневник")}</span>
           {financeHome?<div className="life-finance-month">
-            <button className="icon-button" aria-label={t("Предыдущий месяц")} onClick={()=>navigate('/modules/finance?'+new URLSearchParams({month:shiftMonth(month+'-01',-1).slice(0,7),currency}))}>‹</button>
+            <button className="icon-button" aria-label={t("Предыдущий месяц")} onClick={()=>saveFinanceFilter(new URLSearchParams({month:shiftMonth(month+'-01',-1).slice(0,7),currency}))}><ChevronLeft size={17}/></button>
             <h1>{dayLabel(month+'-01',{month:'long',year:'numeric'}).replace(' г.','')}</h1>
-            <button className="icon-button" aria-label={t("Следующий месяц")} onClick={()=>navigate('/modules/finance?'+new URLSearchParams({month:shiftMonth(month+'-01',1).slice(0,7),currency}))}>›</button>
+            <button className="icon-button" aria-label={t("Следующий месяц")} onClick={()=>saveFinanceFilter(new URLSearchParams({month:shiftMonth(month+'-01',1).slice(0,7),currency}))}><ChevronRight size={17}/></button>
           </div>:<h1>{s.label}</h1>}
         </div>
         <div className="product-actions">
+          {financeHome && <FinanceCurrency value={currency} onChange={value => saveFinanceFilter(new URLSearchParams({month, currency: value}))}/>}
           <button
             className="icon-button"
             disabled={data.busy}
@@ -196,9 +213,10 @@ export function Records({
               {t("Помочь сформулировать")}
             </button>
           )}
-          {s.key==='transactions' && <button className="button secondary" onClick={() => setImportOpen(true)}>{t("Импорт выписки")}</button>}
-          <button className="button primary" onClick={() => setEditor(s.key==='transactions'?{currency}:s.key==='budgets'?{month,currency}:s.key==='diary'&&filterDay?{day:filterDay}:{})}>
-            <Plus size={17}/>{({workouts:t("Записать вручную"),sleep:t("Записать сон"),weight:t("Записать вес"),diary:t("Написать"),transactions:t("Добавить операцию"),books:t("Добавить книгу"),nutrition:t("Добавить приём пищи")} as Record<string,string>)[s.key]??t("Добавить")}
+          {s.key==='transactions' && <button className="button secondary" onClick={() => setImportOpen(true)}>{financeHome&&<Upload size={15}/>} {t("Импорт выписки")}</button>}
+          <button className="button primary" aria-keyshortcuts={financeHome ? 'F' : undefined} onClick={() => setEditor(s.key==='transactions'?{currency}:s.key==='budgets'?{month,currency}:s.key==='diary'&&filterDay?{day:filterDay}:{})}>
+            <Plus size={17}/>{financeHome ? <>{t('Операция')}<kbd aria-hidden="true">F</kbd></> :
+              (({workouts:t("Записать вручную"),sleep:t("Записать сон"),weight:t("Записать вес"),diary:t("Написать"),transactions:t("Добавить операцию"),books:t("Добавить книгу"),nutrition:t("Добавить приём пищи")} as Record<string,string>)[s.key]??t("Добавить"))}
           </button>
           {s.key==='workouts'&&<button className="button primary life-brown-button" onClick={()=>openWorkout()}>{activeWorkout?t("Продолжить тренировку"):t("Начать тренировку")}</button>}
         </div>
@@ -227,8 +245,11 @@ export function Records({
         <button className="life-text-link" type="button" onClick={()=>navigate('/modules/insights')}>{t("Недельный обзор в итогах")}<ArrowRight size={14}/></button>
         {filterDay&&<button className="button secondary" onClick={()=>setFilterDay('')}>{t("Показать все дни")}</button>}
       </aside>}
-      {s.key==='transactions' && <>
-        <FinanceOverview user={user} revision={data.rows} preferences={financeFilter} home={financeHome} goto={navigate} onSelect={financeHome?p=>navigate('/modules/finance?'+p):saveFilter}
+      {s.key==='transactions' && (financeHome ? <FinanceDashboard user={user} month={month} currency={currency} revision={data.rows} navigate={navigate}
+        operations={{filters: financeFilter, rows: data.loadedPath === base ? data.rows : [], loading: data.loading || data.loadedPath !== base,
+          error: data.error, onFilter: saveFinanceFilter, onOpen: showDetail, onAdd: () => setEditor({currency}), onRetry: () => void data.load()}}/>
+        : <>
+        <FinanceOverview user={user} revision={data.rows} preferences={financeFilter} onSelect={saveFilter}
           onCategory={saveFilter}/>
         <div className="hub-filter-row" aria-label={t("Фильтры операций")}>
           <form onSubmit={event=>{event.preventDefault();const next=new URLSearchParams(financeFilter);if(query.trim())next.set('q',query.trim());else next.delete('q');saveFilter(next);}}>
@@ -246,8 +267,8 @@ export function Records({
             saveFilter(next);
           }}>{t("Снять фильтр «")}{params.get('category')}»</button>}
         </div>
-        {importOpen && <CsvImportDialog onClose={() => setImportOpen(false)} defaultCurrency={currency} onTransactions={navigate}/>}
-      </>}
+      </>)}
+      {importOpen && <CsvImportDialog onClose={() => setImportOpen(false)} defaultCurrency={currency} onTransactions={navigate}/>}
       {linkError && <p className="field-error" role="alert">{linkError}</p>}
       {s.key === "diary" && pro && (
         <form
@@ -282,7 +303,7 @@ export function Records({
           )}
         </form>
       )}
-      {data.error && (
+      {!financeHome && data.error && (
         <div role="alert" className="product-error">
           {data.error}
           <button className="text-button" onClick={() => void data.load()}>
@@ -290,7 +311,7 @@ export function Records({
           </button>
         </div>
       )}
-      {data.loading ? (
+      {!financeHome && (data.loading ? (
         <div className="product-loading" role="status">
           <LoaderCircle size={24} className="spinner" />
           {t("Загружаем записи…")}
@@ -415,8 +436,8 @@ export function Records({
             </article>
           ))}
         </div>
-      )}
-      {data.more && (
+      ))}
+      {data.more && (!financeHome || data.loadedPath === base) && (
         <button
           className="button secondary load-more"
           disabled={data.busy}
@@ -486,6 +507,7 @@ export function Records({
           user={user}
           onClose={() => { closeDetail(); void data.load(); }}
           onEdit={() => { closeDetail(); setEditor(detail); }}
+          onDelete={financeHome ? () => { closeDetail(); setDeleting(detail); } : undefined}
           notify={notify}
         />
       )}

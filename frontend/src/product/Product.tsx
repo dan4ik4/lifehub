@@ -127,7 +127,7 @@ export function Product({
                   {item.label}{item.pro&&!pro&&<Crown size={13}/>}
                 </button>)}
               </nav>
-              {group.length>1 && <nav className="finance-subnav" aria-label={t("Подразделы финансов")}>
+              {!financeHome && group.length>1 && <nav className="finance-subnav" aria-label={t("Подразделы финансов")}>
                 {group.map(key => <button key={key} type="button" aria-current={key===activeTab?'page':undefined} onClick={()=>gotoTab(key)}>
                   {tabs.find(item=>item.key===key)?.label}
                 </button>)}

@@ -5,6 +5,7 @@ import {api,errorMessage} from '../lib/api';
 import {dayLabel,todayKey} from '../lib/dates';
 import {ConfirmDialog} from '../components/ui';
 import type {User} from '../lib/types';
+import {financeCoverageKey, readFinanceCoverage, writeFinanceCoverage} from './financeCoverage';
 import './finance-analysis.css';
 
 type Fact={id:string;text:string};
@@ -21,11 +22,14 @@ export function financeMoney(value:string){
 
 export function FinanceAnalysis({user,month,currency,pro,revision,includeReview=false,resultsConsent=false,onConsent}:{user:User;month:string;currency:string;pro:boolean;revision:unknown;includeReview?:boolean;resultsConsent?:boolean;onConsent?:()=>void}){
   const today=todayKey(user.timezone),current=month===today.slice(0,7);
-  const [start,setStart]=useState(month+'-01'),[complete,setComplete]=useState(false);
+  const coverageKey=financeCoverageKey(user.id,month,currency,today);
+  const [confirmedStart,setConfirmedStart]=useState(()=>current&&pro?readFinanceCoverage(coverageKey,month,today):null);
+  const [start,setStart]=useState(confirmedStart??month+'-01');
   const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
   const [deleting,setDeleting]=useState(false);
   const serial=useRef(0),alive=useRef(true),generating=useRef(false);
-  const coverage=complete&&current?start:null;
+  const coverage=current?confirmedStart:null;
+  const confirmCoverage=(value:string|null)=>{setConfirmedStart(value);writeFinanceCoverage(coverageKey,value);};
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;serial.current++;};},[]);
   const load=useCallback(async()=>{
     if(!pro)return;
@@ -56,7 +60,7 @@ export function FinanceAnalysis({user,month,currency,pro,revision,includeReview=
         <div className="analysis-metrics">{[[t("Доходы"),data.income],[t("Расходы"),data.expense],[t("Разница"),data.net_flow]].map(([label,value])=><div key={label}><small>{label}</small><strong>{financeMoney(value)} <span>{currency}</span></strong></div>)}</div>
         {data.categories.length>0&&<details className="analysis-details"><summary>{t("Расходы по категориям (")}{data.categories.length})</summary><ul>{data.categories.map(c=><li key={c.category}><span>{c.label}</span><strong>{financeMoney(c.amount)} {currency} · {c.share}%</strong></li>)}</ul></details>}
       </>}
-      {current&&<div className="analysis-coverage"><h3>{t("Прогноз расходов")}</h3><label>{t("Начало полного учёта")}<input type="date" min={month+'-01'} max={data?.cutoff??today} value={start} disabled={busy} onChange={e=>{setStart(e.target.value);setComplete(false);}}/></label><label className="analysis-consent"><input type="checkbox" checked={complete} disabled={busy||!start||!data?.cutoff||start>data.cutoff} onChange={e=>setComplete(e.target.checked)}/>{t("Подтверждаю, что все операции с выбранной даты по вчерашний день внесены, включая дни без расходов.")}</label><p className="analysis-note">{t("Нужно не менее 7 полных дней учёта. Это сценарий при сохранении среднего темпа; разовые покупки могут заметно его менять. Будущие доходы не прогнозируются.")}</p></div>}
+      {current&&<div className="analysis-coverage"><h3>{t("Прогноз расходов")}</h3><label>{t("Начало полного учёта")}<input type="date" min={month+'-01'} max={data?.cutoff??today} value={start} disabled={busy} onChange={e=>{setStart(e.target.value);confirmCoverage(null);}}/></label><label className="analysis-consent"><input type="checkbox" checked={!!coverage} disabled={busy||!start||!data?.cutoff||start>data.cutoff} onChange={e=>confirmCoverage(e.target.checked?start:null)}/>{t("Подтверждаю, что все операции с выбранной даты по вчерашний день внесены, включая дни без расходов.")}</label><p className="analysis-note">{t("Нужно не менее 7 полных дней учёта. Это сценарий при сохранении среднего темпа; разовые покупки могут заметно его менять. Будущие доходы не прогнозируются.")}</p></div>}
       {data?.forecast&&<div className="analysis-forecast"><span>{t("Если средний темп расходов сохранится")}</span><strong>≈ {financeMoney(data.forecast.month_expense)} {currency} {t("· внесённое + прогноз")}</strong><p>{t("Из них ещё ≈")} {financeMoney(data.forecast.additional_expense)} {currency} {t("за")} {data.forecast.remaining_days} {t("дней.")}</p><p className="analysis-note">{t("Основа:")} {financeMoney(data.forecast.observed_expense)} {currency} ÷ {data.forecast.observed_days} {t("дней ×")} {data.forecast.remaining_days} {t("оставшихся дней + внесённые расходы месяца. Округление до копеек — после расчёта.")}</p>{data.forecast.coverage_start>data.start_day&&<p className="analysis-note">{t("Полнота учёта до")} {dayLabel(data.forecast.coverage_start)} {t("не подтверждена. Расходы за пропущенные дни не восстанавливаются.")}</p>}</div>}
       {data?.forecast_reason==='too_few_days'&&<p className="analysis-note">{t("Для прогноза пока меньше 7 завершённых дней с подтверждённым полным учётом.")}</p>}
       {data?.forecast_reason==='no_expenses'&&<p className="analysis-note">{t("В подтверждённом периоде нет расходов. Прогноз нулевых расходов не строится.")}</p>}
